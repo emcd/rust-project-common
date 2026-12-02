@@ -10,6 +10,9 @@ authors = [{% if authors %}{% for author in authors.split(',') %}"{{ author.stri
 license = "{{ license }}"
 edition = "2024"
 rust-version = "{{ rust_version }}"
+readme = "README.md"
+documentation = "https://docs.rs/{{ crate_name }}/"
+include = ["src/**", "Cargo.toml", "Cargo.lock", "CHANGELOG.md", "README.md", "LICENSE.txt", "documentation/**"]
 
 [package]
 name = "{{ crate_name }}"
@@ -19,6 +22,9 @@ authors.workspace = true
 license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+readme.workspace = true
+documentation.workspace = true
+include.workspace = true
 {%- else -%}
 [package]
 name = "{{ crate_name }}"
@@ -28,6 +34,11 @@ authors = [{% if authors %}{% for author in authors.split(',') %}"{{ author.stri
 license = "{{ license }}"
 edition = "2024"
 rust-version = "{{ rust_version }}"
+readme = "README.md"
+{%- if 'library' in crate_shape %}
+documentation = "https://docs.rs/{{ crate_name }}/"
+{%- endif %}
+include = ["src/**", "Cargo.toml", "Cargo.lock", "CHANGELOG.md", "README.md", "LICENSE.txt", "documentation/**"]
 {%- if workspace_mode == 'isolated' %}
 [workspace]
 {%- endif %}
