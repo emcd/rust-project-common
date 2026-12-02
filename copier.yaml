@@ -46,11 +46,6 @@ authors:
     help: Crate authors (comma-separated, may be empty)
     default: ""
 
-license:
-    type: str
-    help: SPDX license identifier
-    default: 'Apache-2.0'
-
 gh_owner:
     type: str
     help: GitHub repository owner (for CI and license badges)
