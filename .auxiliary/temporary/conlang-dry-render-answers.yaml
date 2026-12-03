@@ -1,0 +1,27 @@
+# Dry-render answers for conlang first copy (rust-project-common 0.8.0).
+# Eric's decisions filled in; live-tree application stays with Conlang.
+# Usage (from an EMPTY dir, never the live tree):
+#   copier copy --trust --data-file <this-file> gh:emcd/rust-project-common /tmp/conlang-dryrun
+# Then: diff -r /home/me/src/conlang /tmp/conlang-dryrun
+project_name: conlang
+crate_name: conlang
+description: "Structured language-design data and tooling for constructed languages, starting with Neo-Indo-European."
+authors: ""
+license: Apache-2.0
+gh_owner: emcd
+rust_version: "1.98"
+crate_shape:
+  - library
+  - executable
+workspace_mode: none
+operating_systems:
+  - linux
+  - macos
+  - windows
+cpu_architectures:
+  - x86_64
+  - arm64
+enable_publication: false
+enable_fuzzing: false
+enable_benchmarking: false
+enable_property_tests: false

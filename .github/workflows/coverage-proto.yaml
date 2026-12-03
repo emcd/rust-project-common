@@ -1,0 +1,27 @@
+name: coverage-proto
+
+on:
+  push:
+    branches:
+      - fixture/coverage-llvm-cov
+
+permissions:
+  contents: read
+
+jobs:
+  llvm-cov:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@1.98
+        with:
+          toolchain: 1.98
+          components: llvm-tools-preview
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --locked
+      - name: Coverage via test
+        run: cargo llvm-cov --locked --summary-only --fail-under-lines 1
+      - name: Coverage via nextest
+        run: |
+          cargo install cargo-nextest --version 0.9.146 --locked
+          cargo llvm-cov nextest --locked --summary-only
