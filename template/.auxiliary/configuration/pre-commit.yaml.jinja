@@ -66,6 +66,18 @@ repos:
     require_serial: true
     stages: [ 'pre-commit', 'pre-merge-commit' ]
     fail_fast: true
+{%- if enable_cargo_deny %}
+
+  - id: cargo-deny
+    name: 'Check (Rust: cargo-deny supply chain)'
+    language: system
+    entry: "bash -c 'test -f Cargo.lock || cargo generate-lockfile; exec cargo deny --config .auxiliary/configuration/cargo-deny.toml check'"
+    pass_filenames: false
+    always_run: true
+    require_serial: true
+    stages: [ 'pre-commit', 'pre-merge-commit' ]
+    fail_fast: true
+{%- endif %}
 
   - id: cargo-nextest
     name: 'Test (Rust: cargo-nextest)'

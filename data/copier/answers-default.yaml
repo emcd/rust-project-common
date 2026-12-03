@@ -22,3 +22,4 @@ enable_publication: false
 enable_fuzzing: false
 enable_benchmarking: false
 enable_property_tests: false
+enable_cargo_deny: false

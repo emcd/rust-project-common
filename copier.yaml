@@ -142,3 +142,8 @@ enable_property_tests:
     type: bool
     help: 'Include proptest in the normal test suite?'
     default: false
+
+enable_cargo_deny:
+    type: bool
+    help: 'Run cargo-deny supply-chain checks as a pre-commit hook?'
+    default: false

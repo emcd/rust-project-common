@@ -168,7 +168,10 @@ for repo in h['repos']:
     if not isinstance(repo, dict) or repo.get('repo') != 'local':
         continue
     for hook in repo['hooks']:
-        if hook['id'] in ('cargo-fuzz', 'cargo-bench'):
+        if hook['id'] in ('cargo-fuzz', 'cargo-bench', 'cargo-deny'):
+            # No CI twin (yet): fuzz/bench run only as bounded local hooks;
+            # cargo-deny runs only as a local hook until its CI gate lands
+            # as a follow-up proposal.
             continue
         e = hook['entry']
         if e.startswith(wrapper) and e.endswith("'"):
