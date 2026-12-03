@@ -19,6 +19,8 @@ jobs:
           components: llvm-tools-preview
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --locked
+      - name: Generate Lockfile If Missing
+        run: test -f Cargo.lock || cargo generate-lockfile
       - name: Coverage via test
         run: cargo llvm-cov --locked --summary-only --fail-under-lines 1
       - name: Coverage via nextest
