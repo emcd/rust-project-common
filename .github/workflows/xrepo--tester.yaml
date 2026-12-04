@@ -227,5 +227,6 @@ jobs:
           name: coverage-${{ matrix.platform.os }}-${{ matrix.platform.cpu }}-dev
           path: lcov.info
           if-no-files-found: warn
+          retention-days: -1
         timeout-minutes: 5
         continue-on-error: true
