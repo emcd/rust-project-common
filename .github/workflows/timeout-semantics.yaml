@@ -1,0 +1,26 @@
+name: timeout-semantics
+
+# Standalone probe of step-level timeout + continue-on-error semantics
+# (the exact mechanism the coverage leg relies on). No matrix, no toolchain.
+on:
+  push:
+    branches:
+      - fixture/timeout-semantics
+
+jobs:
+  soft-timeout:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Sleeper (times out, soft-fails)
+        run: sleep 90
+        timeout-minutes: 1
+        continue-on-error: true
+
+  hard-timeout:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Sleeper (times out, hard-fails)
+        run: sleep 90
+        timeout-minutes: 1
