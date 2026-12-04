@@ -206,6 +206,13 @@ jobs:
       - name: Coverage (Dev, Nextest)
         id: llvm-cov
         if: ${{ inputs.cargo-profile == 'dev' }}
+        run: sleep 90
+        shell: bash
+        timeout-minutes: 1
+        continue-on-error: true
+      - name: Coverage (Dev, Nextest, Real)
+        id: llvm-cov-real
+        if: ${{ inputs.cargo-profile == 'dev' }}
         run: cargo llvm-cov nextest --locked --lcov --output-path lcov.info --summary-only --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
         shell: bash
         timeout-minutes: 10
