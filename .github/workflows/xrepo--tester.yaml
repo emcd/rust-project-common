@@ -206,15 +206,15 @@ jobs:
       - name: Coverage (Dev, Nextest)
         id: llvm-cov
         if: ${{ inputs.cargo-profile == 'dev' }}
-        run: cargo llvm-cov nextest --locked --lcov --output-path lcov.info --summary-only --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
+        run: mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --summary-only --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
         shell: bash
         timeout-minutes: 10
         continue-on-error: true
 
       - name: Validate Coverage Report
         id: llvm-validate
-        if: ${{ inputs.cargo-profile == 'dev' }}
-        run: test -s lcov.info
+        if: ${{ inputs.cargo-profile == 'dev' && steps['llvm-cov'].outcome == 'success' }}
+        run: test -s "${RUNNER_TEMP}/coverage/lcov.info" && grep -q '^end_of_record' "${RUNNER_TEMP}/coverage/lcov.info"
         shell: bash
         timeout-minutes: 1
         continue-on-error: true
@@ -225,7 +225,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.platform.os }}-${{ matrix.platform.cpu }}-dev
-          path: lcov.info
+          path: ${{ runner.temp }}/coverage/lcov.info
           if-no-files-found: warn
         timeout-minutes: 5
         continue-on-error: true
