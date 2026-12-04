@@ -7,12 +7,12 @@
 ## 2. Validation and review
 
 - [x] 2.1 Exact-candidate evidence (callers pin the shared SHA; all runs linked by head SHA below; candidate SHAs production-code-identical except noted):
-  - Clean green full matrix (6 cells: linux/mac/windows x x86_64/arm64) on 512f15d: run 47328785095 (fixture 7586230) — all gates green + final-gate green; 5 named per-cell LCOVs (windows-arm64 omitted: coverage step fails soft there, job stays green); artifact content inspected (fresh SF path, FNH 2/3, LH 7/10, zero STALE-SEED markers despite seeded decoy).
+  - Clean green full matrix on 512f15d: run 47328785095 (fixture 7586230) — all gates green + final-gate green; 5 named per-cell LCOVs (windows-arm64 omitted: coverage step fails soft there, job stays green); artifact content inspected (fresh SF path, FNF 2/3, LH 7/10, zero STALE-SEED markers despite seeded decoy).
   - Empty suite on 512f15d: run 47338266028 (fixture 5b839a5) — green + final-gate green, zero artifacts; validate skipped (no usable report), upload skipped.
   - Red suite on 512f15d: run 47328824602 (fixture 138c56d) — ordinary Test gate failure only, coverage steps skipped, final-gate red.
   - Release profile: all coverage steps skipped on every cell (dev-only guard).
   - Lockfile-less render: empty fixture carries no Cargo.lock; bootstrap generates it (runs green).
-  - Failure controls, each with job green and zero artifacts unless noted: bad component name with real logged toolchain error (run 47294723346; artifacts uploaded — toolchain pre-bundles llvm-tools); bad llvm-cov flag (run 47298597113; validate fails soft, upload skipped); runtime upload 400 (run 47318342646; log-verified CreateArtifact failure, no artifacts); timeout pair on standalone probe branch fixture/timeout-semantics (run 47325960227: soft-timeout job green, hard-timeout job red, same trigger).
+  - Failure controls, each with coverage steps soft-failing and job green, zero artifacts unless noted: bad component name with real logged toolchain error + 4 artifacts uploaded (run 47294723346 on fc-setup f174a35; run-level failure was an unrelated macos-intel lint setup death); bad llvm-cov flag with upload skipped (run 47298597113 on fc-run 9918a81); runtime upload 400 with log-verified CreateArtifact failure (run 47318342646 on fc-upload-retention 649fc79, superseding the v999 setup-failure runs); timeout pair on standalone probe branch fixture/timeout-semantics (run 47325960260 on c60f3c7: soft-timeout job green, hard-timeout job red, same trigger and runner pool).
   - Unresolvable action version fails loud at setup (jobs never start; fail-safe, out of soft-fail scope by design).
   - Superseded/void: pre-fixup runs, bogus-SHA pins, force-push-stale executions — none cited above.
 - [x] 2.2 Run copiertv all variants + openspec strict green
