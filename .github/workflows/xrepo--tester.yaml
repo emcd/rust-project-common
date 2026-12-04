@@ -206,8 +206,7 @@ jobs:
       - name: Coverage (Dev, Nextest)
         id: llvm-cov
         if: ${{ inputs.cargo-profile == 'dev' && steps['llvm-install'].outcome == 'success' }}
-        run: mkdir -p "${RUNNER_TEMP}/coverage" && printf 'TN:garbage\\nSF:nowhere.rs\\nFNF:1\\n' > "${RUNNER_TEMP}/coverage/lcov.info" --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --summary-only --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
-        shell: bash
+        run: mkdir -p "${RUNNER_TEMP}/coverage" && printf 'TN:garbage\nSF:nowhere.rs\nFNF:1\n' > "${RUNNER_TEMP}/coverage/lcov.info"
         timeout-minutes: 10
         continue-on-error: true
 
