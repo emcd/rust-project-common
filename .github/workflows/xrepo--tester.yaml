@@ -186,3 +186,46 @@ jobs:
       - name: Test Doctests (Release)
         if: ${{ inputs.has-library && inputs.cargo-profile == 'release' }}
         run: cargo test --doc --release --locked
+
+      - name: Add LLVM Tools Component (Coverage)
+        id: llvm-component
+        if: ${{ inputs.cargo-profile == 'dev' }}
+        run: rustup component add llvm-tools-preview
+        shell: bash
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Install cargo-llvm-cov
+        id: llvm-install
+        if: ${{ inputs.cargo-profile == 'dev' }}
+        run: cargo install cargo-llvm-cov --version 0.9.2 --locked
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
+      - name: Coverage (Dev, Nextest)
+        id: llvm-cov
+        if: ${{ inputs.cargo-profile == 'dev' }}
+        run: cargo llvm-cov nextest --locked --lcov --output-path lcov.info --summary-only --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
+      - name: Validate Coverage Report
+        id: llvm-validate
+        if: ${{ inputs.cargo-profile == 'dev' }}
+        run: test -s lcov.info
+        shell: bash
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Upload Coverage Report
+        id: llvm-upload
+        if: ${{ always() && inputs.cargo-profile == 'dev' && steps.llvm-validate.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.platform.os }}-${{ matrix.platform.cpu }}-dev
+          path: lcov.info
+          if-no-files-found: warn
+        timeout-minutes: 5
+        continue-on-error: true
