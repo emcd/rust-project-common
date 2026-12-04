@@ -18,7 +18,7 @@ jobs:
     needs: [initialize]
     permissions:
       contents: read
-    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@c00af0ea83b8d36af09f907abe1ff852652e38f
+    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@23fe4b165d4c8beb2ba164c4cfe1a8b3c66b6d46
     with:
       platforms: ${{ needs.initialize.outputs.platforms }}
       cargo-profile: dev
@@ -28,8 +28,21 @@ jobs:
     needs: [initialize]
     permissions:
       contents: read
-    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@c00af0ea83b8d36af09f907abe1ff852652e38f
+    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@23fe4b165d4c8beb2ba164c4cfe1a8b3c66b6d46
     with:
       platforms: ${{ needs.initialize.outputs.platforms }}
       cargo-profile: release
       has-library: true
+
+  final-gate:
+    needs: [dev, release]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Evaluate Gate Results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 -c 'import json, os, sys; needs = json.loads(os.environ["NEEDS_JSON"]); bad = {k: v.get("result") for k, v in needs.items() if v.get("result") != "success"}; sys.exit("failing gates: %s" % bad if bad else print("all gate jobs succeeded"))'
+        shell: bash
