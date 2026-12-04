@@ -215,7 +215,7 @@ expected_steps = {
         ('cargo test --doc --release --locked', "${{ inputs.has-library && inputs.cargo-profile == 'release' }}"),
         ('rustup component add llvm-tools-preview', "${{ inputs.cargo-profile == 'dev' }}"),
         ('cargo install cargo-llvm-cov --version 0.9.2 --locked', "${{ inputs.cargo-profile == 'dev' && steps['llvm-component'].outcome == 'success' }}"),
-        ('mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --summary-only --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml', "${{ inputs.cargo-profile == 'dev' && steps['llvm-install'].outcome == 'success' }}"),
+        ('mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml', "${{ inputs.cargo-profile == 'dev' && steps['llvm-install'].outcome == 'success' }}"),
         ('test -s "${RUNNER_TEMP}/coverage/lcov.info" && grep -q '"'"'^SF:'"'"' "${RUNNER_TEMP}/coverage/lcov.info" && grep -q '"'"'^DA:'"'"' "${RUNNER_TEMP}/coverage/lcov.info" && [ "$(tail -n 1 "${RUNNER_TEMP}/coverage/lcov.info")" = "end_of_record" ]', "${{ inputs.cargo-profile == 'dev' && steps['llvm-cov'].outcome == 'success' }}"),
     ],
 }
