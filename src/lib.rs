@@ -1,13 +1,13 @@
 //! Fixture library crate.
 
-/// Returns true for even inputs.
-pub fn is_even(n: u64) -> bool {
-    n % 2 == 0
+/// Doubles the input, saturating.
+pub fn double(n: u64) -> u64 {
+    n.saturating_mul(2)
 }
 
 /// Deliberately untested: keeps coverage below 100 percent.
-pub fn unused_helper(n: u64) -> u64 {
-    n.saturating_add(1)
+pub fn unused_triple(n: u64) -> u64 {
+    n.saturating_mul(3)
 }
 
 #[cfg(test)]
@@ -15,8 +15,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn even_is_even() {
-        assert!(is_even(4));
-        assert!(!is_even(5));
+    fn doubles() {
+        assert_eq!(double(21), 42);
+        assert_eq!(double(0), 0);
     }
 }
