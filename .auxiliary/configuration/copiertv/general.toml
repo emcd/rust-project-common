@@ -232,7 +232,7 @@ assert u['uses'] == 'actions/upload-artifact@v7', u
 assert u['with']['path'] == 'lcov.info', u
 assert u['with']['name'] == 'coverage-${{ matrix.platform.os }}-${{ matrix.platform.cpu }}-dev', u
 assert u['with'].get('if-no-files-found') == 'warn', u
-assert u.get('if') == "${{ always() && inputs.cargo-profile == 'dev' && steps.llvm-validate.outcome == 'success' }}", u
+assert u.get('if') == "${{ always() && inputs.cargo-profile == 'dev' && steps['llvm-validate'].outcome == 'success' }}", u
 assert u.get('continue-on-error') is True, u
 assert u.get('timeout-minutes') == 5, u
 names = [s.get('name') for s in x['jobs']['test']['steps']]

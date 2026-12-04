@@ -221,7 +221,7 @@ jobs:
 
       - name: Upload Coverage Report
         id: llvm-upload
-        if: ${{ always() && inputs.cargo-profile == 'dev' && steps.llvm-validate.outcome == 'success' }}
+        if: ${{ always() && inputs.cargo-profile == 'dev' && steps['llvm-validate'].outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.platform.os }}-${{ matrix.platform.cpu }}-dev
