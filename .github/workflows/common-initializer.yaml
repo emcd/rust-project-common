@@ -1,0 +1,30 @@
+name: init
+
+on:
+  workflow_call:
+    outputs:
+      platforms:
+        description: 'Array of OS by CPU platform objects in JSON format.'
+        value: '${{ jobs.define-constants.outputs.platforms }}'
+
+jobs:
+
+  define-constants:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      platforms: '${{ steps.platforms.outputs.platforms }}'
+    steps:
+
+      - name: Declare Platforms
+        id: platforms
+        run: |
+          set -eu
+          platforms="$(jq --compact-output --slurp '.' <<'EOF'
+
+
+          {"os": "linux", "cpu": "arm64", "runner": "ubuntu-24.04-arm", "target": "aarch64-unknown-linux-gnu"}
+          EOF
+          )"
+          echo "platforms=${platforms}" >>${GITHUB_OUTPUT}
+          cat ${GITHUB_OUTPUT}
