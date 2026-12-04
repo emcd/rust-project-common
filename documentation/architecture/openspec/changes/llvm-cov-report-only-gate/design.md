@@ -21,9 +21,9 @@ The shared tester (`xrepo--tester.yaml`) runs lint/build/test per cell across de
 - **Nextest driver over plain cargo test** (both proven on the fixture). Coverage must observe the runner the fleet ships suites through.
 - **Separate component step after the suite, required toolchain setup untouched** (over extending the setup step). The toolchain install is a required gate dependency; coverage must not touch it. A standalone `rustup component add` step placed after the mandatory suite steps keeps the blast radius obvious and separately breakable in evidence runs.
 - **Soft-fail via `continue-on-error` on every coverage-only step** (over failing the job). This is the actual isolation mechanism: the leg shares the gates-dev job result, and gates-dev feeds final-gate, so needs-entry absence alone isolates nothing. A coverage step failing must be visible in the log but must not touch the job result; the upload additionally requires the run's successful outcome and warns-and-omits without a usable report.
-- **Explicit `timeout-minutes` on the coverage run** (over unbounded execution). Bounds instrumented-compile time on large suites; the timeout path itself is evidence-tested (short-timeout sleeper stays green).
+- **Explicit `timeout-minutes` on every coverage-only step (component 5, install 10, run 10, validate 1, upload 5)** (over unbounded execution). Bounds each optional operation; the timeout path itself is evidence-tested (short-timeout sleeper stays green).
 - **Dev profile only, doctests excluded.** Minimal-feature nextest coverage is the defined quantity; default-feature doctests are a different configuration and stay out of this leg.
-- **No local twin by design.** Coverage instrumentation is too slow for commit hooks, so the hook no-twin contract gets a documented narrow exception; the leg is verified by upload/behavior assertions instead of command-twin mapping.
+- **No local twin by design.** Coverage instrumentation is too slow for commit hooks, so the hook no-twin contract carries the narrow coverage-only allowlist extension (in the MODIFIED spec delta, not here); the leg is verified by upload/behavior assertions instead of command-twin mapping.
 
 ## Risks / Trade-offs
 
