@@ -206,7 +206,7 @@ jobs:
       - name: Coverage (Dev, Nextest)
         id: llvm-cov
         if: ${{ inputs.cargo-profile == 'dev' && steps['llvm-install'].outcome == 'success' }}
-        run: mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --summary-only --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
+        run: mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --bogus-flag --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --summary-only --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
         shell: bash
         timeout-minutes: 10
         continue-on-error: true
