@@ -213,12 +213,60 @@ expected_steps = {
         ('cargo nextest run --no-default-features --release --locked --no-tests=warn --config-file .auxiliary/configuration/nextest.toml', "${{ inputs.cargo-profile == 'release' }}"),
         ('cargo test --doc --locked', "${{ inputs.has-library && inputs.cargo-profile == 'dev' }}"),
         ('cargo test --doc --release --locked', "${{ inputs.has-library && inputs.cargo-profile == 'release' }}"),
+        ('rustup component add llvm-tools-preview', "${{ inputs.cargo-profile == 'dev' }}"),
+        ('cargo install cargo-llvm-cov --version 0.9.2 --locked', "${{ inputs.cargo-profile == 'dev' && steps['llvm-component'].outcome == 'success' }}"),
+        ('rm -f "${RUNNER_TEMP}/coverage/lcov.info" && mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml', "${{ inputs.cargo-profile == 'dev' && steps['llvm-install'].outcome == 'success' }}"),
+        ("""REPORT=\"${RUNNER_TEMP}/coverage/lcov.info\" python3 - <<'PYEOF'\nimport os\ndata = open(os.environ[\"REPORT\"], \"rb\").read().decode(\"utf-8\")\nassert data.strip(), \"coverage report empty or missing\"\nrecords = 0\nin_record = False\nrec_da = 0\nfor line in data.splitlines():\n    if line == \"end_of_record\":\n        assert in_record, \"terminator outside record\"\n        assert rec_da, \"record without DA\"\n        in_record = False\n        rec_da = 0\n        records += 1\n    elif line.startswith(\"SF:\"):\n        assert not in_record, \"SF before previous end_of_record\"\n        assert line[3:].strip(), \"empty SF\"\n        in_record = True\n    elif line.startswith(\"DA:\"):\n        assert in_record, \"DA outside record\"\n        lineno, comma, count = line[3:].partition(\",\")\n        assert comma and lineno.isdigit() and count.isdigit(), \"non-numeric DA: %r\" % line\n        rec_da += 1\nassert records and not in_record, \"missing terminal end_of_record\"\nprint(\"coverage report OK: %d record(s)\" % records)\nPYEOF\n""", "${{ inputs.cargo-profile == 'dev' && steps['llvm-cov'].outcome == 'success' }}"),
     ],
 }
 for job, pairs in expected_steps.items():
     actual = [(s['run'], s.get('if')) for s in x['jobs'][job]['steps'] if 'run' in s]
     assert sorted(actual) == sorted(pairs), (job, actual)
 print('command mapping OK: doctest=%s' % lib)
+# Coverage upload is a uses: step, invisible to the run-triple mapping above:
+# assert action, path, name, conditions, order, and soft failure explicitly.
+up = [s for s in x['jobs']['test']['steps'] if s.get('uses', '').startswith('actions/upload-artifact@')]
+assert len(up) == 1, up
+u = up[0]
+assert u['uses'] == 'actions/upload-artifact@v7', u
+assert u['with']['path'] == '${{ runner.temp }}/coverage/lcov.info', u
+assert u['with']['name'] == 'coverage-${{ matrix.platform.os }}-${{ matrix.platform.cpu }}-dev', u
+assert u['with'].get('if-no-files-found') == 'warn', u
+assert u.get('if') == "${{ always() && inputs.cargo-profile == 'dev' && steps['llvm-validate'].outcome == 'success' }}", u
+assert u.get('continue-on-error') is True, u
+assert u.get('timeout-minutes') == 5, u
+names = [s.get('name') for s in x['jobs']['test']['steps']]
+tail = ['Add LLVM Tools Component (Coverage)', 'Install cargo-llvm-cov', 'Coverage (Dev, Nextest)', 'Validate Coverage Report', 'Upload Coverage Report']
+assert names[-5:] == tail, names[-5:]
+assert names.index('Test Doctests (Release)') < len(names) - 5, names
+cov = [s for s in x['jobs']['test']['steps'] if (s.get('id', '') or '').startswith('llvm-')]
+assert cov and all(s.get('continue-on-error') is True for s in cov), cov
+assert all(s.get('if') and 'dev' in str(s.get('if')) for s in cov), cov
+timeouts = {'llvm-component': 5, 'llvm-install': 10, 'llvm-cov': 10, 'llvm-validate': 1, 'llvm-upload': 5}
+assert {s['id']: s.get('timeout-minutes') for s in cov} == timeouts, timeouts
+val = [s for s in cov if s['id'] == 'llvm-validate'][0]
+assert val['if'] == "${{ inputs.cargo-profile == 'dev' && steps['llvm-cov'].outcome == 'success' }}", val
+import os, subprocess, tempfile
+body = val['run'].split("<<'PYEOF'\n", 1)[1].rsplit("\nPYEOF\n", 1)[0]
+packs = {
+    'good-nl': ("SF:/a.rs\nDA:1,1\nend_of_record\n", 0),
+    'good-nonl': ("SF:/a.rs\nDA:1,1\nend_of_record", 0),
+    'empty': ("", 1),
+    'empty-sf': ("SF:\nDA:1,1\nend_of_record\n", 1),
+    'bad-da': ("SF:/a.rs\nDA:x,y\nend_of_record\n", 1),
+    'double-sf': ("SF:/a.rs\nDA:1,1\nSF:/b.rs\nDA:2,1\nend_of_record\n", 1),
+    'no-term': ("SF:/a.rs\nDA:1,1\n", 1),
+    'no-da': ("SF:/a.rs\nend_of_record\n", 1),
+    'mixed-no-da-second': ("SF:/a.rs\nDA:1,1\nend_of_record\nSF:/b.rs\nend_of_record\n", 1),
+}
+for label, (content, want) in packs.items():
+    with tempfile.NamedTemporaryFile('w', suffix='.info', delete=False) as f:
+        f.write(content)
+    r = subprocess.run(['python3', '-c', body], env=dict(os.environ, REPORT=f.name), capture_output=True, text=True)
+    os.unlink(f.name)
+    assert (r.returncode == 0) == (want == 0), (label, r.returncode, r.stderr[-200:])
+print('validator packs OK')
+print('coverage upload OK')
 ''',
   "{project_directory}",
 ]
@@ -241,7 +289,7 @@ args = [
 args = [
   "python3",
   "-c",
-  "import pathlib,sys,tomllib; d = pathlib.Path(sys.argv[1]); p = d / '.auxiliary/configuration/nextest.toml'; assert p.exists(), 'config missing'; tomllib.load(open(p, 'rb')); h = (d / '.auxiliary/configuration/pre-commit.yaml').read_text(); root = pathlib.Path.cwd().parent / '.github' / 'workflows' / 'xrepo--tester.yaml'; assert root.exists(), 'shared tester missing'; x = root.read_text(); f = '--config-file ' + '.auxiliary/configuration/nextest.toml'; assert h.count(f) == 2, h.count(f); assert x.count(f) == 2, x.count(f); print('nextest config OK')",
+  "import pathlib,sys,tomllib; d = pathlib.Path(sys.argv[1]); p = d / '.auxiliary/configuration/nextest.toml'; assert p.exists(), 'config missing'; tomllib.load(open(p, 'rb')); h = (d / '.auxiliary/configuration/pre-commit.yaml').read_text(); root = pathlib.Path.cwd().parent / '.github' / 'workflows' / 'xrepo--tester.yaml'; assert root.exists(), 'shared tester missing'; x = root.read_text(); f = '--config-file ' + '.auxiliary/configuration/nextest.toml'; assert h.count(f) == 2, h.count(f); assert x.count(f) == 3, x.count(f); print('nextest config OK')",
   "{project_directory}",
 ]
 

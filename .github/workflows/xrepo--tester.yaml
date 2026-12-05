@@ -186,3 +186,72 @@ jobs:
       - name: Test Doctests (Release)
         if: ${{ inputs.has-library && inputs.cargo-profile == 'release' }}
         run: cargo test --doc --release --locked
+
+      - name: Add LLVM Tools Component (Coverage)
+        id: llvm-component
+        if: ${{ inputs.cargo-profile == 'dev' }}
+        run: rustup component add llvm-tools-preview
+        shell: bash
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Install cargo-llvm-cov
+        id: llvm-install
+        if: ${{ inputs.cargo-profile == 'dev' && steps['llvm-component'].outcome == 'success' }}
+        run: cargo install cargo-llvm-cov --version 0.9.2 --locked
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
+      - name: Coverage (Dev, Nextest)
+        id: llvm-cov
+        if: ${{ inputs.cargo-profile == 'dev' && steps['llvm-install'].outcome == 'success' }}
+        run: rm -f "${RUNNER_TEMP}/coverage/lcov.info" && mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
+      - name: Validate Coverage Report
+        id: llvm-validate
+        if: ${{ inputs.cargo-profile == 'dev' && steps['llvm-cov'].outcome == 'success' }}
+        run: |
+          REPORT="${RUNNER_TEMP}/coverage/lcov.info" python3 - <<'PYEOF'
+          import os
+          data = open(os.environ["REPORT"], "rb").read().decode("utf-8")
+          assert data.strip(), "coverage report empty or missing"
+          records = 0
+          in_record = False
+          rec_da = 0
+          for line in data.splitlines():
+              if line == "end_of_record":
+                  assert in_record, "terminator outside record"
+                  assert rec_da, "record without DA"
+                  in_record = False
+                  rec_da = 0
+                  records += 1
+              elif line.startswith("SF:"):
+                  assert not in_record, "SF before previous end_of_record"
+                  assert line[3:].strip(), "empty SF"
+                  in_record = True
+              elif line.startswith("DA:"):
+                  assert in_record, "DA outside record"
+                  lineno, comma, count = line[3:].partition(",")
+                  assert comma and lineno.isdigit() and count.isdigit(), "non-numeric DA: %r" % line
+                  rec_da += 1
+          assert records and not in_record, "missing terminal end_of_record"
+          print("coverage report OK: %d record(s)" % records)
+          PYEOF
+        shell: bash
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Upload Coverage Report
+        id: llvm-upload
+        if: ${{ always() && inputs.cargo-profile == 'dev' && steps['llvm-validate'].outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.platform.os }}-${{ matrix.platform.cpu }}-dev
+          path: ${{ runner.temp }}/coverage/lcov.info
+          if-no-files-found: warn
+        timeout-minutes: 5
+        continue-on-error: true
