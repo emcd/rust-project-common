@@ -190,7 +190,7 @@ jobs:
       - name: Add LLVM Tools Component (Coverage)
         id: llvm-component
         if: ${{ inputs.cargo-profile == 'dev' }}
-        run: rustup component add llvm-tools-preview
+        run: rustup component add llvm-tools-preivew
         shell: bash
         timeout-minutes: 5
         continue-on-error: true
