@@ -1,8 +1,9 @@
 # Source of truth for template render validation. Validates the Copier
 # template by rendering a fixed answer matrix and checking the output.
 #
-# Local: `copiertv validate default`, `copiertv validate maximum`, or
-# `copiertv validate executable-only` from the repository root.
+# Local: `copiertv validate default`, `copiertv validate maximum`,
+# `copiertv validate executable-only`, `copiertv validate catalog`, or
+# `copiertv validate custom-owner` from the repository root.
 # Inspect a render without committing anything:
 # `copiertv validate <variant> --preserve`.
 # List variants: `copiertv survey`.
@@ -77,6 +78,43 @@ assert inj['uses'] == './.github/workflows/common-initializer.yaml' and inj['per
 want_jobs = {'initialize', 'gates-dev', 'gates-release', 'hygiene', 'final-gate'} | ({'custom'} if enabled else set())
 assert set(t['jobs']) == want_jobs, set(t['jobs'])
 print('tester shape OK: custom=%s lib=%s' % (enabled, has_lib))
+''',
+  "{project_directory}",
+  "{variant}",
+]
+
+# README project catalog: assert the rendered front page. Stock variants use
+# validate-* names that are never catalog keys (10 entries); the catalog
+# variant uses a real key (9 entries, self excluded); the custom-owner
+# variant proves consumer surfaces follow the answered owner while catalog
+# links stay canonical. All rendering goes through the real Copier path;
+# this check uses stdlib only against the rendered file.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import pathlib, re, sys, yaml
+d = pathlib.Path(sys.argv[1])
+a = yaml.safe_load((pathlib.Path.cwd().parent / ('data/copier/answers-%s.yaml' % sys.argv[2])).read_text())
+out = (d / 'README.md').read_text()
+assert '{{' not in out and '{%' not in out, 'unrendered jinja'
+owner, project = a['gh_owner'], a['project_name']
+rows = re.findall(r'^\* \[([^\]]+)\]\(([^)]+)\)(.*)$', out, re.M)
+names = [n for n, _, _ in rows]
+assert len(rows) == (9 if project == 'agentmux' else 10), names
+assert 'agentmux' not in names if project == 'agentmux' else True
+links = [u for _, u, _ in rows]
+assert all(u == 'https://github.com/emcd/%s/' % n for n, u in zip(names, links)), links
+tails = {n: t for n, _, t in rows}
+if 'agentmux' in tails:
+    assert 'https://crates.io/crates/agentmux/' in tails['agentmux'] and 'pypi.org' not in tails['agentmux']
+if 'python-accretive' in tails:
+    assert 'https://pypi.org/project/accretive/' in tails['python-accretive'] and 'crates.io' not in tails['python-accretive']
+assert ('github.com/%s/%s/actions' % (owner, project)) in out
+assert ('https://github.com/%s/%s/issues' % (owner, project)) in out
+assert ('https://github.com/%s/%s/pulls' % (owner, project)) in out
+print('readme catalog OK: %d entries owner=%s' % (len(rows), owner))
 ''',
   "{project_directory}",
   "{variant}",

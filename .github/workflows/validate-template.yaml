@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        variant: ['default', 'maximum', 'executable-only']
+        variant: ['default', 'maximum', 'executable-only', 'catalog', 'custom-owner']
 
     steps:
 
