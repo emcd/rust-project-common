@@ -11,7 +11,7 @@
 > TODO: Provide project description and key features.
 
 {% if enable_publication -%}
-## Installation
+## Installation 📦
 
 {% if 'library' in crate_shape -%}
 Add the crate to your project:
@@ -30,19 +30,20 @@ cargo install {{ crate_name }}
 
 {% endif -%}
 {% endif -%}
-## Usage
+## Usage 🚀
 
 > TODO: Provide usage examples.
 
-## Additional Badges
+## Additional Indicia
 
 [![Last Commit](https://img.shields.io/github/last-commit/{{ gh_owner }}/{{ project_name }})](https://github.com/{{ gh_owner }}/{{ project_name }}/)
 [![Copier](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/copier-org/copier/master/img/badge/badge-grayscale-inverted-border-orange.json)](https://github.com/copier-org/copier)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
+[![Rust](https://img.shields.io/badge/language-Rust-orange?logo=rust)](https://www.rust-lang.org/)
 {% if enable_publication -%}
 [![Downloads](https://img.shields.io/crates/d/{{ crate_name }})](https://crates.io/crates/{{ crate_name }}/)
 {% endif %}
-## Contribution
+## Contribution 🤝
 
 Contribution to this project is welcome! However, it must follow the [code of
 conduct](https://emcd.github.io/documentation-common/v1/sphinx-html/common/conduct.html)
@@ -56,6 +57,60 @@ improve the source code or documentation.
 For development guidance and standards, please see the [development
 guide](https://emcd.github.io/documentation-common/v1/sphinx-html/common/contribution.html).
 
-## License
+## Other Projects by This Author 🌟
+
+{%- set my_projects_json %}
+{%- raw %}
+{
+    "agentmux": {
+        "crate_name": "agentmux",
+        "blurb": "📡 Provides **relays for inter-agent communication** and a single pane of glass for managing multiple agent harness sessions."
+    },
+    "cistella": {
+        "crate_name": "cistella",
+        "blurb": "🧱 A **sandboxing application** which **isolates agent sessions** via various technologies."
+    },
+    "nb-mcp-server": {
+        "crate_name": "nb-mcp-server",
+        "blurb": "🗒️ An MCP server wrapping the `nb` CLI for **LLM-friendly note-taking**."
+    },
+    "python-accretive": {
+        "pypi_name": "accretive",
+        "blurb": "🌌 A Python library package which provides **accretive data structures** - collections which can grow but never shrink."
+    },
+    "python-classcore": {
+        "pypi_name": "classcore",
+        "blurb": "🏭 A Python library package which provides **foundational class factories and decorators** for providing classes with attributes immutability and concealment and other custom behaviors."
+    },
+    "python-detextive": {
+        "pypi_name": "detextive",
+        "blurb": "🕵️ A Python library which provides consolidated text detection capabilities for reliable content analysis. Offers MIME type detection, character set detection, and line separator processing."
+    },
+    "python-dynadoc": {
+        "pypi_name": "dynadoc",
+        "blurb": "📝 A Python library package which bridges the gap between **rich annotations** and **automatic documentation generation** with configurable renderers and support for reusable fragments."
+    },
+    "python-falsifier": {
+        "pypi_name": "falsifier",
+        "blurb": "🎭 A very simple Python library package which provides a **base class for falsey objects** - objects that evaluate to `False` in boolean contexts."
+    },
+    "python-frigid": {
+        "pypi_name": "frigid",
+        "blurb": "🔒 A Python library package which provides **immutable data structures** - collections which cannot be modified after creation."
+    },
+    "python-ictr": {
+        "pypi_name": "ictr",
+        "blurb": "🍦 **Non-Intrusive Debugging** - A Python library which provides flavored traces, configuration hierarchies, customized outputs, and ready-made recipes for logging and debug printing."
+    }
+}
+{%- endraw %}
+{%- endset %}
+{%- set my_projects = my_projects_json | from_json %}
+{% for repo_name, info in my_projects.items() if repo_name != project_name %}
+* [{{ repo_name }}](https://github.com/emcd/{{ repo_name }}/){% if 'pypi_name' in info %} ([{{ info.pypi_name }}](https://pypi.org/project/{{ info.pypi_name }}/) on PyPI){% endif %}{% if 'crate_name' in info %} ([{{ info.crate_name }}](https://crates.io/crates/{{ info.crate_name }}/) on crates.io){% endif %}
+
+  {{ info.blurb }}
+{% endfor %}
+## License 📄
 
 This project is licensed under the terms of the Apache-2.0 license.
