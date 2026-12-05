@@ -206,7 +206,7 @@ jobs:
       - name: Coverage (Dev, Nextest)
         id: llvm-cov
         if: ${{ inputs.cargo-profile == 'dev' && steps['llvm-install'].outcome == 'success' }}
-        run: mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
+        run: rm -f "${RUNNER_TEMP}/coverage/lcov.info" && mkdir -p "${RUNNER_TEMP}/coverage" && cargo llvm-cov nextest --locked --lcov --output-path "${RUNNER_TEMP}/coverage/lcov.info" --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
         shell: bash
         timeout-minutes: 10
         continue-on-error: true
@@ -214,7 +214,31 @@ jobs:
       - name: Validate Coverage Report
         id: llvm-validate
         if: ${{ inputs.cargo-profile == 'dev' && steps['llvm-cov'].outcome == 'success' }}
-        run: test -s "${RUNNER_TEMP}/coverage/lcov.info" && grep -q '^SF:' "${RUNNER_TEMP}/coverage/lcov.info" && grep -q '^DA:' "${RUNNER_TEMP}/coverage/lcov.info" && [ "$(tail -n 1 "${RUNNER_TEMP}/coverage/lcov.info")" = "end_of_record" ]
+        run: |
+          REPORT="${RUNNER_TEMP}/coverage/lcov.info" python3 - <<'PYEOF'
+          import os
+          data = open(os.environ["REPORT"], "rb").read().decode("utf-8")
+          assert data.strip(), "coverage report empty or missing"
+          records = da = 0
+          in_record = False
+          for line in data.splitlines():
+              if line == "end_of_record":
+                  assert in_record, "terminator outside record"
+                  in_record = False
+                  records += 1
+              elif line.startswith("SF:"):
+                  assert not in_record, "SF before previous end_of_record"
+                  assert line[3:].strip(), "empty SF"
+                  in_record = True
+              elif line.startswith("DA:"):
+                  assert in_record, "DA outside record"
+                  lineno, comma, count = line[3:].partition(",")
+                  assert comma and lineno.isdigit() and count.isdigit(), "non-numeric DA: %r" % line
+                  da += 1
+          assert records and not in_record, "missing terminal end_of_record"
+          assert da, "no DA entries"
+          print("coverage report OK: %d record(s), %d DA" % (records, da))
+          PYEOF
         shell: bash
         timeout-minutes: 1
         continue-on-error: true
