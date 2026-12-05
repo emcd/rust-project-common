@@ -17,4 +17,4 @@
   - Superseded and relabeled: old bad-component run 47294723346 and bad-flag run 47298597113 predate the outcome chain (the old component run uploaded artifacts) and cannot show the current failure behavior; upload-400 run 47318342646 is upload-infra evidence at its earlier scope (caller 11d02bd, callee 466971e); timeout pair run 47325960260 is standalone runner-semantics evidence (caller fixture/timeout-semantics c60f3c7); bogus-pin caller a5f89d8 run 47470242871 fails at setup resolution (void boundary).
   - Local gates on fd4c300: copiertv default/maximum/executable-only green (exact triples, five-step tail pin, malformed-pack execution of the workflow validator); openspec validate --all --strict 5/5 green.
 - [x] 2.2 Run copiertv all variants + openspec strict green
-- [ ] 2.3 Route the Tier-1 review packet after operator pre-review; no implementation until Tier-1, Tier-2 (if engaged), and operator signoff
+- [x] 2.3 Route the Tier-1 review packet after operator pre-review; no implementation until Tier-1, Tier-2 (if engaged), and operator signoff
