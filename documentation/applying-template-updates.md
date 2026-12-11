@@ -78,11 +78,7 @@ already-consumed repository with `copier update`.
    Caveat: the public mirror can lag the template's production tree — if
    the fix you need is not yet on the mirror, copy from a reachable source
    instead; `--vcs-ref` can only select refs the source already has.
-6. **Populate agents after updating, before validating.** Run
-   `agentsmgr populate` after the copy/update and conflict resolution so
-   template-owned agent files refresh — then run hooks and tests against
-   the final tree, then commit. Validating before populating tests a tree
-   that is about to change.
+6. **Populate agents only for agents-common changes.** This template renders no agent-managed paths, so a pure Rust-template copy or update never requires it (and it fails without arguments). Run `agentsmgr populate` after conflict resolution and before validating only when the change involves agents-common content — an agents-common sync, or a diff touching agent-managed files — so the final tree is what hooks and tests validate. Validating before populating in those cases tests a tree that is about to change.
 7. **Install hooks; do not assume them.** Fresh clones ship sample-only
    `.git/hooks`, and every `fail_fast` gate silently no-ops until hooks
    are installed. Run `pre-commit install --config
@@ -117,7 +113,8 @@ already-consumed repository with `copier update`.
 - Run the copy; review the full diff file by file.
 - Restore project-owned files; keep template-owned additions.
 - Install hooks (see `Install hooks; do not assume them` under Principles).
-- Run `agentsmgr populate`, then `cargo fmt --check`, clippy, the test
+- If the change involves agent-managed files, run `agentsmgr populate`;
+  then run `cargo fmt --check`, clippy, the test
   suite, linecheck, and the relevant CI workflows.
 - Commit with the template ref recorded in the message.
 
@@ -126,7 +123,7 @@ already-consumed repository with `copier update`.
 - Clean tree. Note the template ref being updated from and to.
 - Run `copier update`; resolve all conflict markers.
 - Re-run `pre-commit install --config .auxiliary/configuration/pre-commit.yaml` so any new hook types land — updates never reinstall hooks.
-- Run `agentsmgr populate`.
+- If the change involves agent-managed files, run `agentsmgr populate`.
 - Re-verify hooks and tests; commit.
 
 Populate can delete: replacing a tracked coder-skills directory with a
