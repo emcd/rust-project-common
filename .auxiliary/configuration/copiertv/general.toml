@@ -320,6 +320,17 @@ args = [
   "{project_directory}",
 ]
 
+# Release package step verifies the packaged crate: exact command with no
+# bypass flag, gated on the release gates, with every rendered publisher
+# still waiting on the package job.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  "import pathlib,sys,yaml; d = pathlib.Path(sys.argv[1]); r = yaml.safe_load((d / '.github/workflows/releaser.yaml').read_text()); p = r['jobs']['package']; assert p['needs'] == ['initialize', 'release-gates'], p['needs']; s = [x for x in p['steps'] if x.get('name') == 'Package']; assert len(s) == 1, s; assert s[0]['run'] == 'cargo package --locked', s[0]; downs = {j: r['jobs'][j].get('needs', []) for j in ('publish-crates-io', 'build-binaries') if j in r['jobs']}; assert all('package' in n for n in downs.values()), downs; print('package verify OK: publishers waiting=%s' % sorted(downs))",
+  "{project_directory}",
+]
+
 # Every nextest invocation must name the canonical config file, which the
 # template renders (skip-if-exists) at the same path. Doctest gates use
 # cargo test and are exempt.
