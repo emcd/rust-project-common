@@ -87,7 +87,6 @@ repos:
     require_serial: true
     stages: [ 'pre-commit', 'pre-merge-commit' ]
     fail_fast: true
-    verbose: true
 {%- if 'library' in crate_shape %}
   - id: cargo-doctest
     name: 'Test (Rust: doctests)'
@@ -116,7 +115,6 @@ repos:
     require_serial: true
     stages: [ 'pre-push' ]
     fail_fast: true
-    verbose: true
 {%- if 'library' in crate_shape %}
   - id: cargo-doctest-release
     name: 'Test (Rust: doctests, release)'
