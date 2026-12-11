@@ -12,7 +12,7 @@ edition = "2024"
 rust-version = "{{ rust_version }}"
 readme = "README.md"
 documentation = "https://docs.rs/{{ crate_name }}/"
-include = ["src/**", "Cargo.toml", "Cargo.lock", "CHANGELOG.md", "README.md", "LICENSE.txt", "documentation/**"]
+include = ["src/**", "data/**", "Cargo.toml", "Cargo.lock", "CHANGELOG.md", "README.md", "LICENSE.txt", "documentation/**"]
 
 [package]
 name = "{{ crate_name }}"
@@ -38,7 +38,7 @@ readme = "README.md"
 {%- if 'library' in crate_shape %}
 documentation = "https://docs.rs/{{ crate_name }}/"
 {%- endif %}
-include = ["src/**", "Cargo.toml", "Cargo.lock", "CHANGELOG.md", "README.md", "LICENSE.txt", "documentation/**"]
+include = ["src/**", "data/**", "Cargo.toml", "Cargo.lock", "CHANGELOG.md", "README.md", "LICENSE.txt", "documentation/**"]
 {%- if workspace_mode == 'isolated' %}
 [workspace]
 {%- endif %}
