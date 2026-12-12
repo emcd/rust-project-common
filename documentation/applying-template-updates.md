@@ -105,6 +105,20 @@ already-consumed repository with `copier update`.
    ships before any consumer renders a caller; floating tags move only
    after fixture-gated promotion, and only by the operator. Never retarget
    a float by hand, and never move or delete an immutable tag.
+10. **Shared local refs advance only on checked evidence.** Merge and push
+   gates enforce the same integration suite, but git mechanics still leave
+   gaps: fast-forward merges run no merge hooks, and a conflict resolution
+   completed as a separate commit runs only the `pre-commit` stage. A team
+   sharing a local integration ref closes those gaps by hand: run the full
+   suite on the checked-out resolved candidate with a non-empty selection
+   before committing it, and on a fast-forward target before advancing the
+   shared ref — worktree and index matching the exact candidate — or credit
+   equivalent evidence naming that exact tree, the relevant settings, and
+   both profiles. The manual invocation is `pre-commit run --config
+   .auxiliary/configuration/pre-commit.yaml --hook-stage pre-merge-commit
+   --all-files` on the exact worktree/index; a push ref range does not
+   check out the ref. Waiting for push-time CI is too late once teammates
+   have pulled a broken ref.
 
 ## First Copy Checklist
 

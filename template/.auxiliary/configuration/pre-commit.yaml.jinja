@@ -45,7 +45,7 @@ repos:
     entry: 'cargo clippy --all-targets --no-default-features -- -D warnings'
     pass_filenames: false
     require_serial: true
-    stages: [ 'pre-commit', 'pre-merge-commit' ]
+    stages: [ 'pre-commit', 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
 
   - id: cargo-fmt
@@ -54,7 +54,7 @@ repos:
     entry: 'cargo fmt --all -- --check'
     pass_filenames: false
     require_serial: true
-    stages: [ 'pre-commit', 'pre-merge-commit' ]
+    stages: [ 'pre-commit', 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
 
   - id: linecheck
@@ -64,7 +64,7 @@ repos:
     pass_filenames: false
     always_run: true
     require_serial: true
-    stages: [ 'pre-commit', 'pre-merge-commit' ]
+    stages: [ 'pre-commit', 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
 {%- if enable_cargo_deny %}
 
@@ -75,7 +75,7 @@ repos:
     pass_filenames: false
     always_run: true
     require_serial: true
-    stages: [ 'pre-commit', 'pre-merge-commit' ]
+    stages: [ 'pre-commit', 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
 {%- endif %}
 
@@ -85,7 +85,7 @@ repos:
     entry: "bash -c 'test -f Cargo.lock || cargo generate-lockfile; exec cargo nextest run --no-default-features --locked --no-tests=warn --config-file .auxiliary/configuration/nextest.toml'"
     pass_filenames: false
     require_serial: true
-    stages: [ 'pre-commit', 'pre-merge-commit' ]
+    stages: [ 'pre-commit', 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
 {%- if 'library' in crate_shape %}
   - id: cargo-doctest
@@ -94,7 +94,7 @@ repos:
     entry: "bash -c 'test -f Cargo.lock || cargo generate-lockfile; exec cargo test --doc --locked'"
     pass_filenames: false
     require_serial: true
-    stages: [ 'pre-commit', 'pre-merge-commit' ]
+    stages: [ 'pre-commit', 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
 {%- endif %}
   - id: cargo-build-release
@@ -104,7 +104,7 @@ repos:
     pass_filenames: false
     always_run: true
     require_serial: true
-    stages: [ 'pre-push' ]
+    stages: [ 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
   - id: cargo-nextest-release
     name: 'Test (Rust: cargo-nextest, release)'
@@ -113,7 +113,7 @@ repos:
     pass_filenames: false
     always_run: true
     require_serial: true
-    stages: [ 'pre-push' ]
+    stages: [ 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
 {%- if 'library' in crate_shape %}
   - id: cargo-doctest-release
@@ -123,7 +123,7 @@ repos:
     pass_filenames: false
     always_run: true
     require_serial: true
-    stages: [ 'pre-push' ]
+    stages: [ 'pre-merge-commit', 'pre-push' ]
     fail_fast: true
 {%- endif %}
 {%- if enable_fuzzing %}

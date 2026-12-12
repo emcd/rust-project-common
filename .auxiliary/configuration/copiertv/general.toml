@@ -199,6 +199,13 @@ args = [
 import pathlib, sys, yaml
 d = pathlib.Path(sys.argv[1])
 h = yaml.safe_load((d / '.auxiliary/configuration/pre-commit.yaml').read_text())
+seen = {}
+for repo in h['repos']:
+    if not isinstance(repo, dict) or repo.get('repo') != 'local':
+        continue
+    for hook in repo['hooks']:
+        assert hook['id'] not in seen, ('duplicate hook id', hook['id'])
+        seen[hook['id']] = True
 lib = '[lib]' in (d / 'Cargo.toml').read_text()
 wrapper = "bash -c 'test -f Cargo.lock || cargo generate-lockfile; exec "
 entries = {}
@@ -227,6 +234,31 @@ if lib:
     expected['cargo-doctest'] = 'cargo test --doc --locked'
     expected['cargo-doctest-release'] = 'cargo test --doc --release --locked'
 assert entries == expected, (entries, expected)
+a = yaml.safe_load((pathlib.Path.cwd().parent / ('data/copier/answers-%s.yaml' % sys.argv[2])).read_text())
+stages = {}
+for repo in h['repos']:
+    if not isinstance(repo, dict) or repo.get('repo') != 'local':
+        continue
+    for hook in repo['hooks']:
+        stages.setdefault(hook['id'], set()).update(hook.get('stages', []))
+fast = ['cargo-clippy', 'cargo-fmt', 'linecheck', 'cargo-nextest']
+release = ['cargo-build-release', 'cargo-nextest-release']
+if lib:
+    fast.append('cargo-doctest')
+    release.append('cargo-doctest-release')
+expected = {i: {'pre-commit', 'pre-merge-commit', 'pre-push'} for i in fast}
+expected.update({i: {'pre-merge-commit', 'pre-push'} for i in release})
+if a.get('enable_cargo_deny'):
+    expected['cargo-deny'] = {'pre-commit', 'pre-merge-commit', 'pre-push'}
+for fid, flag in (('cargo-fuzz', 'enable_fuzzing'), ('cargo-bench', 'enable_benchmarking')):
+    if a.get(flag):
+        expected[fid] = {'pre-push'}
+    else:
+        assert fid not in stages, (fid, stages)
+for i, want in expected.items():
+    assert stages.get(i) == want, (i, stages.get(i))
+assert set(stages) == set(expected), (set(stages) ^ set(expected))
+print('hook pairing OK: %d paired + %d push-only' % (len(expected) - len([f for f in expected if expected[f] == {'pre-push'}]), len([f for f in expected if expected[f] == {'pre-push'}])))
 x = yaml.safe_load((pathlib.Path.cwd().parent / '.github/workflows/xrepo--tester.yaml').read_text())
 expected_steps = {
     'lint': [
@@ -307,6 +339,7 @@ print('validator packs OK')
 print('coverage upload OK')
 ''',
   "{project_directory}",
+  "{variant}",
 ]
 
 # Rendered Rust sources must end with a newline: template CI has no Rust
