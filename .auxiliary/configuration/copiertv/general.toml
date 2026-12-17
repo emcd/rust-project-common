@@ -88,6 +88,8 @@ if docs_enabled:
     ups = [s for s in dj['steps'] if s.get('uses', '').startswith('actions/upload-artifact@')]
     assert len(ups) == 1 and ups[0]['with']['name'] == 'documentation-site' and ups[0]['with']['path'] == '.auxiliary/artifacts/website', ups
     assert ups[0].get('timeout-minutes') == 5 and 'timeout-minutes' not in ups[0].get('with', {}), ups
+    stage = [s for s in dj['steps'] if s.get('name') == 'Stage documentation coverage species'][0]
+    assert stage['run'].index('mv .auxiliary/temporary/coverage-species') < stage['run'].index('else') and 'site builds without coverage species' in stage['run'], stage['run'][:300]
 print('tester shape OK: custom=%s lib=%s' % (enabled, has_lib))
 ''',
   "{project_directory}",
@@ -489,6 +491,8 @@ if docs_enabled:
     assert 'cargo install cargo-nextest --version 0.9.146 --locked' in ' '.join(s.get('run', '') for s in bd['steps'])
     bd_up = [s for s in bd['steps'] if s.get('name') == 'Upload documentation species'][0]
     assert bd_up.get('timeout-minutes') == 5 and 'timeout-minutes' not in bd_up.get('with', {}), bd_up
+    bd_stage = [s for s in bd['steps'] if s.get('name') == 'Stage documentation coverage species'][0]
+    assert bd_stage['run'].index('mv .auxiliary/temporary/coverage-species') < bd_stage['run'].index('else') and 'site builds without coverage species' in bd_stage['run'], bd_stage['run'][:300]
 print('releaser wiring OK')
 ''',
   "{project_directory}",

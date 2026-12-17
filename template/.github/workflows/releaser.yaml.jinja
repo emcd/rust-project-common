@@ -214,14 +214,11 @@ jobs:
       - name: Stage documentation coverage species
         if: {% raw %}${{ steps['docs-llvm-validate'].outcome == 'success' && steps['docs-llvm-html'].outcome == 'success' }}{% endraw %}
         run: |
-          rm -rf .auxiliary/temporary/coverage-species
-          mkdir -p .auxiliary/temporary/coverage-species
-          if cp -R .auxiliary/temporary/coverage-html/html/. .auxiliary/temporary/coverage-species/ && cp .auxiliary/temporary/coverage-lcov/lcov.info .auxiliary/temporary/coverage-species/lcov.info && test -s .auxiliary/temporary/coverage-species/index.html && test -s .auxiliary/temporary/coverage-species/lcov.info; then
-            rm -rf .auxiliary/temporary/species/coverage-llvm-cov
-            mv .auxiliary/temporary/coverage-species .auxiliary/temporary/species/coverage-llvm-cov
+          if rm -rf .auxiliary/temporary/coverage-species && mkdir -p .auxiliary/temporary/coverage-species && cp -R .auxiliary/temporary/coverage-html/html/. .auxiliary/temporary/coverage-species/ && cp .auxiliary/temporary/coverage-lcov/lcov.info .auxiliary/temporary/coverage-species/lcov.info && test -s .auxiliary/temporary/coverage-species/index.html && test -s .auxiliary/temporary/coverage-species/lcov.info && mkdir -p .auxiliary/temporary/species && rm -rf .auxiliary/temporary/species/coverage-llvm-cov && mv .auxiliary/temporary/coverage-species .auxiliary/temporary/species/coverage-llvm-cov; then
+            :
           else
             echo "coverage staging failed; site builds without coverage species" >&2
-            rm -rf .auxiliary/temporary/species/coverage-llvm-cov .auxiliary/temporary/coverage-species
+            rm -rf .auxiliary/temporary/species/coverage-llvm-cov .auxiliary/temporary/coverage-species || true
           fi
         shell: bash
 
