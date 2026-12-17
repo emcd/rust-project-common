@@ -137,6 +137,13 @@ jobs:
           cp -R .auxiliary/temporary/guide-book/. .auxiliary/temporary/species/documentation/
         shell: bash
 
+      - name: Install nextest (Documentation Coverage)
+        id: docs-nextest-install
+        run: cargo install cargo-nextest --version 0.9.146 --locked
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
       - name: Add LLVM Tools Component (Documentation Coverage)
         id: docs-llvm-component
         run: rustup component add llvm-tools-preview
@@ -154,7 +161,7 @@ jobs:
 
       - name: Coverage LCOV (Documentation)
         id: docs-llvm-cov
-        if: {% raw %}${{ steps['docs-llvm-install'].outcome == 'success' }}{% endraw %}
+        if: {% raw %}${{ steps['docs-llvm-install'].outcome == 'success' && steps['docs-nextest-install'].outcome == 'success' }}{% endraw %}
         run: rm -f ".auxiliary/temporary/coverage-lcov/lcov.info" && mkdir -p .auxiliary/temporary/coverage-lcov && cargo llvm-cov nextest --locked --lcov --output-path .auxiliary/temporary/coverage-lcov/lcov.info --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
         shell: bash
         timeout-minutes: 10
@@ -198,7 +205,7 @@ jobs:
 
       - name: Coverage HTML (Documentation)
         id: docs-llvm-html
-        if: {% raw %}${{ steps['docs-llvm-install'].outcome == 'success' }}{% endraw %}
+        if: {% raw %}${{ steps['docs-llvm-install'].outcome == 'success' && steps['docs-nextest-install'].outcome == 'success' }}{% endraw %}
         run: rm -rf .auxiliary/temporary/coverage-html && cargo llvm-cov nextest --locked --html --output-dir .auxiliary/temporary/coverage-html --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
         shell: bash
         timeout-minutes: 10
@@ -207,10 +214,15 @@ jobs:
       - name: Stage documentation coverage species
         if: {% raw %}${{ steps['docs-llvm-validate'].outcome == 'success' && steps['docs-llvm-html'].outcome == 'success' }}{% endraw %}
         run: |
-          set -eu
-          mkdir -p .auxiliary/temporary/species/coverage-llvm-cov
-          cp -R .auxiliary/temporary/coverage-html/html/. .auxiliary/temporary/species/coverage-llvm-cov/
-          cp .auxiliary/temporary/coverage-lcov/lcov.info .auxiliary/temporary/species/coverage-llvm-cov/lcov.info
+          rm -rf .auxiliary/temporary/coverage-species
+          mkdir -p .auxiliary/temporary/coverage-species
+          if cp -R .auxiliary/temporary/coverage-html/html/. .auxiliary/temporary/coverage-species/ && cp .auxiliary/temporary/coverage-lcov/lcov.info .auxiliary/temporary/coverage-species/lcov.info && test -s .auxiliary/temporary/coverage-species/index.html && test -s .auxiliary/temporary/coverage-species/lcov.info; then
+            rm -rf .auxiliary/temporary/species/coverage-llvm-cov
+            mv .auxiliary/temporary/coverage-species .auxiliary/temporary/species/coverage-llvm-cov
+          else
+            echo "coverage staging failed; site builds without coverage species" >&2
+            rm -rf .auxiliary/temporary/species/coverage-llvm-cov .auxiliary/temporary/coverage-species
+          fi
         shell: bash
 
       - name: Upload documentation species
@@ -219,7 +231,7 @@ jobs:
           name: documentation-species
           path: .auxiliary/temporary/species
           if-no-files-found: error
-          timeout-minutes: 5
+        timeout-minutes: 5
 
   # Documentation publisher: fresh job holding write credentials. The tag
   # guard runs before the credentialed checkout, and no consumer builds,
@@ -264,8 +276,6 @@ jobs:
         with:
           name: documentation-species
           path: {% raw %}${{ runner.temp }}/documentation-species{% endraw %}
-          run-id: {% raw %}${{ github.run_id }}{% endraw %}
-          github-token: {% raw %}${{ github.token }}{% endraw %}
 
       - name: Validate species transfer
         env:
@@ -366,6 +376,10 @@ jobs:
       - name: Publish documentation archive
         env:
           RELEASE_TAG: {% raw %}${{ github.ref_name }}{% endraw %}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: doxite update "${RELEASE_TAG}" --production
         shell: bash
 

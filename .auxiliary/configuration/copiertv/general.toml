@@ -84,9 +84,10 @@ if docs_enabled:
     uses = [s.get('uses', '') for s in dj['steps']]
     assert 'emcd/doxite/.github/actions/setup-doxite@gha-1.0' in uses, uses
     runs = ' '.join(s.get('run', '') for s in dj['steps'])
-    assert 'cargo install mdbook --version 0.5.4 --locked' in runs and 'doxite update v0.0.0' in runs, runs[:400]
+    assert 'cargo install mdbook --version 0.5.4 --locked' in runs and 'cargo install cargo-nextest --version 0.9.146 --locked' in runs and 'doxite update v0.0.0' in runs, runs[:400]
     ups = [s for s in dj['steps'] if s.get('uses', '').startswith('actions/upload-artifact@')]
     assert len(ups) == 1 and ups[0]['with']['name'] == 'documentation-site' and ups[0]['with']['path'] == '.auxiliary/artifacts/website', ups
+    assert ups[0].get('timeout-minutes') == 5 and 'timeout-minutes' not in ups[0].get('with', {}), ups
 print('tester shape OK: custom=%s lib=%s' % (enabled, has_lib))
 ''',
   "{project_directory}",
@@ -479,10 +480,15 @@ if docs_enabled:
     assert 'emcd/doxite/.github/actions/setup-doxite@gha-1.0' in pd_uses, pd_uses
     assert 'actions/download-artifact@v8' in pd_uses and 'actions/upload-pages-artifact@v3' in pd_uses and 'actions/deploy-pages@v4' in pd_uses, pd_uses
     dl = [s for s in pd['steps'] if s.get('uses', '').startswith('actions/download-artifact@')][0]
-    assert dl['with']['name'] == 'documentation-species' and dl['with']['run-id'] == '${{ github.run_id }}' and 'runner.temp' in dl['with']['path'], dl['with']
+    assert dl['with']['name'] == 'documentation-species' and 'run-id' not in dl['with'] and 'github-token' not in dl['with'] and 'runner.temp' in dl['with']['path'], dl['with']
+    pub = [s for s in pd['steps'] if s.get('name') == 'Publish documentation archive'][0]
+    assert pub['env']['GIT_AUTHOR_NAME'] == 'github-actions[bot]' and pub['env']['GIT_COMMITTER_EMAIL'] == '41898282+github-actions[bot]@users.noreply.github.com', pub['env']
     assert 'SPECIES_ROOT' in joined and '${VALIDATOR}' in joined, joined[:300]
     assert 'setup-doxite' not in ' '.join(s.get('uses', '') for s in bd['steps']), bd['steps']
     assert '^v[0-9]+[.].*$' in ' '.join(s.get('run', '') for s in bd['steps'])
+    assert 'cargo install cargo-nextest --version 0.9.146 --locked' in ' '.join(s.get('run', '') for s in bd['steps'])
+    bd_up = [s for s in bd['steps'] if s.get('name') == 'Upload documentation species'][0]
+    assert bd_up.get('timeout-minutes') == 5 and 'timeout-minutes' not in bd_up.get('with', {}), bd_up
 print('releaser wiring OK')
 ''',
   "{project_directory}",

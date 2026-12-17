@@ -143,6 +143,13 @@ jobs:
           cp -R .auxiliary/temporary/guide-book/. .auxiliary/artifacts/documentation/
         shell: bash
 
+      - name: Install nextest (Documentation Coverage)
+        id: docs-nextest-install
+        run: cargo install cargo-nextest --version 0.9.146 --locked
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
       - name: Add LLVM Tools Component (Documentation Coverage)
         id: docs-llvm-component
         run: rustup component add llvm-tools-preview
@@ -160,7 +167,7 @@ jobs:
 
       - name: Coverage LCOV (Documentation)
         id: docs-llvm-cov
-        if: {% raw %}${{ steps['docs-llvm-install'].outcome == 'success' }}{% endraw %}
+        if: {% raw %}${{ steps['docs-llvm-install'].outcome == 'success' && steps['docs-nextest-install'].outcome == 'success' }}{% endraw %}
         run: rm -f ".auxiliary/temporary/coverage-lcov/lcov.info" && mkdir -p .auxiliary/temporary/coverage-lcov && cargo llvm-cov nextest --locked --lcov --output-path .auxiliary/temporary/coverage-lcov/lcov.info --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
         shell: bash
         timeout-minutes: 10
@@ -204,7 +211,7 @@ jobs:
 
       - name: Coverage HTML (Documentation)
         id: docs-llvm-html
-        if: {% raw %}${{ steps['docs-llvm-install'].outcome == 'success' }}{% endraw %}
+        if: {% raw %}${{ steps['docs-llvm-install'].outcome == 'success' && steps['docs-nextest-install'].outcome == 'success' }}{% endraw %}
         run: rm -rf .auxiliary/temporary/coverage-html && cargo llvm-cov nextest --locked --html --output-dir .auxiliary/temporary/coverage-html --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
         shell: bash
         timeout-minutes: 10
@@ -213,10 +220,15 @@ jobs:
       - name: Stage documentation coverage species
         if: {% raw %}${{ steps['docs-llvm-validate'].outcome == 'success' && steps['docs-llvm-html'].outcome == 'success' }}{% endraw %}
         run: |
-          set -eu
-          mkdir -p .auxiliary/artifacts/coverage-llvm-cov
-          cp -R .auxiliary/temporary/coverage-html/html/. .auxiliary/artifacts/coverage-llvm-cov/
-          cp .auxiliary/temporary/coverage-lcov/lcov.info .auxiliary/artifacts/coverage-llvm-cov/lcov.info
+          rm -rf .auxiliary/temporary/coverage-species
+          mkdir -p .auxiliary/temporary/coverage-species
+          if cp -R .auxiliary/temporary/coverage-html/html/. .auxiliary/temporary/coverage-species/ && cp .auxiliary/temporary/coverage-lcov/lcov.info .auxiliary/temporary/coverage-species/lcov.info && test -s .auxiliary/temporary/coverage-species/index.html && test -s .auxiliary/temporary/coverage-species/lcov.info; then
+            rm -rf .auxiliary/artifacts/coverage-llvm-cov
+            mv .auxiliary/temporary/coverage-species .auxiliary/artifacts/coverage-llvm-cov
+          else
+            echo "coverage staging failed; site builds without coverage species" >&2
+            rm -rf .auxiliary/artifacts/coverage-llvm-cov .auxiliary/temporary/coverage-species
+          fi
         shell: bash
 
       - name: Assemble documentation site
@@ -229,7 +241,7 @@ jobs:
           name: documentation-site
           path: .auxiliary/artifacts/website
           if-no-files-found: error
-          timeout-minutes: 5
+        timeout-minutes: 5
 {%- endif %}
 {%- if enable_custom_ci %}
 
