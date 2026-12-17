@@ -491,7 +491,12 @@ if docs_enabled:
     assert [s.get('uses') for s in pd['steps'] if s.get('uses')] == exp_uses, pd_uses
     stage = [s for s in pd['steps'] if s.get('name') == 'Stage validated species'][0]
     assert '[ -L .auxiliary ]' in stage['run'] and 'artifacts root must be fresh' in stage['run'] and 'SPECIES_ROOT=".auxiliary/artifacts"' in stage['run'], stage['run'][:300]
-    assert 'SPECIES_ROOT' in joined and '${VALIDATOR}' in joined, joined[:300]
+    for nm in ('Guard documentation tag', 'Validate species transfer', 'Stage validated species'):
+        st = [s for s in pd['steps'] if s.get('name') == nm][0]
+        assert 'if' not in st and not st.get('continue-on-error'), (nm, st)
+    val = [s for s in pd['steps'] if s.get('name') == 'Validate species transfer'][0]
+    assert 'python3 "${VALIDATOR}"' in val['run'], val['run'][:300]
+    assert 'SPECIES_ROOT=".auxiliary/artifacts" python3 "${VALIDATOR}"' in stage['run'], stage['run'][:300]
     assert 'setup-doxite' not in ' '.join(s.get('uses', '') for s in bd['steps']), bd['steps']
     assert '^v[0-9]+[.].*$' in ' '.join(s.get('run', '') for s in bd['steps'])
     assert 'cargo install cargo-nextest --version 0.9.146 --locked' in ' '.join(s.get('run', '') for s in bd['steps'])
