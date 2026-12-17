@@ -43,6 +43,7 @@ d = pathlib.Path(sys.argv[1])
 t = yaml.safe_load((d / '.github/workflows/tester.yaml').read_text())
 a = yaml.safe_load((pathlib.Path.cwd().parent / ('data/copier/answers-%s.yaml' % sys.argv[2])).read_text())
 enabled = bool(a.get('enable_custom_ci'))
+docs_enabled = bool(a.get('enable_documentation'))
 has_lib = 'library' in a.get('crate_shape', [])
 host = 'emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@gha-1'
 for job, profile in (('gates-dev', 'dev'), ('gates-release', 'release')):
@@ -69,14 +70,23 @@ if enabled:
 else:
     assert 'custom' not in t['jobs']
 fg = t['jobs']['final-gate']
-want = {'gates-dev', 'gates-release', 'hygiene'} | ({'custom'} if enabled else set())
+want = {'gates-dev', 'gates-release', 'hygiene'} | ({'custom'} if enabled else set()) | ({'documentation'} if docs_enabled else set())
 assert set(fg['needs']) == want, fg['needs']
 assert fg.get('if') == 'always()', fg.get('if')
 assert fg['permissions'] == {}
 inj = t['jobs']['initialize']
 assert inj['uses'] == './.github/workflows/common-initializer.yaml' and inj['permissions'] == {}
-want_jobs = {'initialize', 'gates-dev', 'gates-release', 'hygiene', 'final-gate'} | ({'custom'} if enabled else set())
+want_jobs = {'initialize', 'gates-dev', 'gates-release', 'hygiene', 'final-gate'} | ({'custom'} if enabled else set()) | ({'documentation'} if docs_enabled else set())
 assert set(t['jobs']) == want_jobs, set(t['jobs'])
+if docs_enabled:
+    dj = t['jobs']['documentation']
+    assert dj['needs'] == ['initialize'] and dj['runs-on'] == 'ubuntu-24.04' and dj['permissions'] == {'contents': 'read'}, dj
+    uses = [s.get('uses', '') for s in dj['steps']]
+    assert 'emcd/doxite/.github/actions/setup-doxite@gha-1.0' in uses, uses
+    runs = ' '.join(s.get('run', '') for s in dj['steps'])
+    assert 'cargo install mdbook --version 0.5.4 --locked' in runs and 'doxite update v0.0.0' in runs, runs[:400]
+    ups = [s for s in dj['steps'] if s.get('uses', '').startswith('actions/upload-artifact@')]
+    assert len(ups) == 1 and ups[0]['with']['name'] == 'documentation-site' and ups[0]['with']['path'] == '.auxiliary/artifacts/website', ups
 print('tester shape OK: custom=%s lib=%s' % (enabled, has_lib))
 ''',
   "{project_directory}",
@@ -138,8 +148,12 @@ for name, doc in (('releaser', r), ('shared', x)):
             run = s.get('run', '')
             if 'rustup target add' in run or run.strip() == 'test -f Cargo.lock || cargo generate-lockfile':
                 assert s.get('shell') == 'bash', (name, job, run[:60])
-t = (d / '.github/workflows/tester.yaml').read_text()
-assert 'rustup target add' not in t and 'Generate Lockfile If Missing' not in t
+t = yaml.safe_load((d / '.github/workflows/tester.yaml').read_text())
+assert 'rustup target add' not in (d / '.github/workflows/tester.yaml').read_text()
+for job, body in t['jobs'].items():
+    for s in body.get('steps', []) if isinstance(body, dict) else []:
+        if s.get('run', '').strip() == 'test -f Cargo.lock || cargo generate-lockfile':
+            assert job == 'documentation' and s.get('shell') == 'bash', (job, s)
 print('shell pinning OK')
 ''',
   "{project_directory}",
@@ -435,12 +449,40 @@ if has_pipe:
     assert pg['needs'] == ['initialize', 'build-binaries']
     assert pg['if'] == "${{ !inputs.dry-run && startsWith(github.ref, 'refs/tags/') }}"
     assert pg['permissions'] == {'artifact-metadata': 'write', 'attestations': 'write', 'contents': 'write', 'id-token': 'write'}
-for job in ('package', 'publish-crates-io', 'build-binaries', 'publish-github'):
+for job in ('package', 'publish-crates-io', 'build-binaries', 'publish-github', 'build-docs'):
     if job in r['jobs']:
         for s in r['jobs'][job].get('steps', []):
             if s.get('uses', '').startswith('actions/checkout'):
                 assert s.get('with', {}).get('persist-credentials') is False, (job, s)
 assert r[True]['push']['tags'] == ['v[0-9]+.*']
+docs_enabled = bool(a.get('enable_documentation'))
+assert ('build-docs' in r['jobs']) == docs_enabled, r['jobs'].keys()
+assert ('publish-docs' in r['jobs']) == docs_enabled, r['jobs'].keys()
+if docs_enabled:
+    bd = r['jobs']['build-docs']
+    assert bd['needs'] == needspub, bd['needs']
+    assert bd['permissions'] == {'contents': 'read'}, bd['permissions']
+    assert bd.get('if') == "${{ startsWith(github.ref, 'refs/tags/') }}", bd.get('if')
+    pd = r['jobs']['publish-docs']
+    assert pd['needs'] == ['build-docs'], pd['needs']
+    assert pd['permissions'] == {'contents': 'write', 'pages': 'write', 'id-token': 'write'}, pd['permissions']
+    assert pd['concurrency'] == {'group': 'publication-${{ github.repository }}', 'cancel-in-progress': False}, pd['concurrency']
+    assert pd['environment']['name'] == 'github-pages', pd['environment']
+    assert pd.get('if') == "${{ !inputs.dry-run && startsWith(github.ref, 'refs/tags/') }}", pd.get('if')
+    pd_runs = [s.get('run', '') for s in pd['steps']]
+    assert '^v[0-9]+[.].*$' in pd_runs[0], pd_runs[0]
+    assert 'actions/checkout' in pd['steps'][1].get('uses', ''), pd['steps'][1]
+    assert 'persist-credentials' not in str(pd['steps'][1].get('with', {})), pd['steps'][1]
+    joined = ' '.join(pd_runs)
+    assert not any(bad in joined for bad in ('cargo install', 'cargo doc', 'cargo build', 'cargo test', 'cargo nextest', 'cargo llvm-cov', 'mdbook build', 'rustup')), joined[:300]
+    pd_uses = [s.get('uses', '') for s in pd['steps']]
+    assert 'emcd/doxite/.github/actions/setup-doxite@gha-1.0' in pd_uses, pd_uses
+    assert 'actions/download-artifact@v8' in pd_uses and 'actions/upload-pages-artifact@v3' in pd_uses and 'actions/deploy-pages@v4' in pd_uses, pd_uses
+    dl = [s for s in pd['steps'] if s.get('uses', '').startswith('actions/download-artifact@')][0]
+    assert dl['with']['name'] == 'documentation-species' and dl['with']['run-id'] == '${{ github.run_id }}' and 'runner.temp' in dl['with']['path'], dl['with']
+    assert 'SPECIES_ROOT' in joined and '${VALIDATOR}' in joined, joined[:300]
+    assert 'setup-doxite' not in ' '.join(s.get('uses', '') for s in bd['steps']), bd['steps']
+    assert '^v[0-9]+[.].*$' in ' '.join(s.get('run', '') for s in bd['steps'])
 print('releaser wiring OK')
 ''',
   "{project_directory}",
@@ -454,7 +496,7 @@ print('releaser wiring OK')
 args = [
   "python3",
   "-c",
-  "import pathlib,sys; d = pathlib.Path(sys.argv[1]); t = (d / '.github' / 'workflows' / 'tester.yaml').read_text(); r = (d / '.github' / 'workflows' / 'releaser.yaml').read_text(); n = (d / '.github' / 'workflows' / 'common-initializer.yaml').read_text(); root = pathlib.Path.cwd().parent / '.github' / 'workflows' / 'xrepo--tester.yaml'; x = root.read_text(); assert 'permissions: {}' in n; assert x.count('    permissions:') == 4; assert t.count('persist-credentials: false') == 1; exp = 1 + (1 if 'build-binaries:' in r else 0) + (2 if 'publish-crates-io:' in r else 0); assert r.count('persist-credentials: false') == exp, (exp, r.count('persist-credentials: false')); assert x.count('persist-credentials: false') == 3; assert 'pull_request_target' not in t; assert 'toJSON(needs)' in t; assert 'allowed_platforms=' in x and 'unsupported platform tuple' in x and 'must be exactly {os, cpu, runner, target} strings' in x and 'must be a nonempty JSON array' in x; print('least privilege OK')",
+  "import pathlib,sys; d = pathlib.Path(sys.argv[1]); t = (d / '.github' / 'workflows' / 'tester.yaml').read_text(); r = (d / '.github' / 'workflows' / 'releaser.yaml').read_text(); n = (d / '.github' / 'workflows' / 'common-initializer.yaml').read_text(); root = pathlib.Path.cwd().parent / '.github' / 'workflows' / 'xrepo--tester.yaml'; x = root.read_text(); assert 'permissions: {}' in n; assert x.count('    permissions:') == 4; assert t.count('persist-credentials: false') == 1 + (1 if 'documentation:' in t else 0); exp = 1 + (1 if 'build-binaries:' in r else 0) + (2 if 'publish-crates-io:' in r else 0) + (1 if 'build-docs:' in r else 0); assert r.count('persist-credentials: false') == exp, (exp, r.count('persist-credentials: false')); assert x.count('persist-credentials: false') == 3; assert 'pull_request_target' not in t; assert 'toJSON(needs)' in t; assert 'allowed_platforms=' in x and 'unsupported platform tuple' in x and 'must be exactly {os, cpu, runner, target} strings' in x and 'must be a nonempty JSON array' in x; print('least privilege OK')",
   "{project_directory}",
 ]
 
@@ -530,6 +572,57 @@ for profile, platforms, expect_ok in cases:
 print('validator execution OK: %d cases' % len(cases))
 ''',
   "{project_directory}",
+]
+
+# Documentation rendering and per-job tool pins: starter tree and doxite
+# config render only when enabled; pins agree only where a tool is used
+# and the prohibited installs are absent by job.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import pathlib, re, sys, tomllib, yaml
+d = pathlib.Path(sys.argv[1])
+a = yaml.safe_load((pathlib.Path.cwd().parent / ('data/copier/answers-%s.yaml' % sys.argv[2])).read_text())
+docs = bool(a.get('enable_documentation'))
+crate_doc = a['crate_name'].replace('-', '_')
+if docs:
+    book = d / 'documentation'
+    for rel in ('book.toml', 'src/SUMMARY.md', 'src/index.md', 'src/license.md'):
+        assert (book / rel).is_file(), rel
+    idx = (book / 'src/index.md').read_text()
+    assert '{{#include ../../README.md}}' in idx, idx[:300]
+    assert ('api/%s/index.html' % crate_doc) in idx, idx[:300]
+    assert '{{#include ../../LICENSE.txt}}' in (book / 'src/license.md').read_text()
+    cfg = tomllib.load(open(d / '.auxiliary/configuration/doxite/general.toml', 'rb'))
+    assert cfg['version-scheme'] == 'semver', cfg
+    assert set(cfg['tracks']) == {'stable', 'development'}, cfg['tracks']
+    assert set(cfg['species']) == {'documentation', 'coverage-llvm-cov'}, cfg['species']
+    assert cfg['species']['documentation'] == {'role': 'documentation', 'source': 'documentation', 'entry': 'index.html', 'label': 'Docs'}, cfg['species']['documentation']
+    cov = cfg['species']['coverage-llvm-cov']
+    assert cov['report'] == 'lcov.info' and cov['report-format'] == 'lcov', cov
+    t = (d / '.github/workflows/tester.yaml').read_text()
+    r = (d / '.github/workflows/releaser.yaml').read_text()
+    assert re.findall(r'cargo install mdbook --version ([0-9.]+) --locked', t) == ['0.5.4'], 'tester mdbook pin'
+    assert re.findall(r'cargo install mdbook --version ([0-9.]+) --locked', r) == ['0.5.4'], 'build-docs mdbook pin'
+    assert t.count('setup-doxite@gha-1.0') == 1 and r.count('setup-doxite@gha-1.0') == 1, 'doxite action pin'
+    assert 'version: "0.1.1"' in t and 'version: "0.1.1"' in r, 'doxite version pin'
+    rd = yaml.safe_load(r)
+    bd_uses = [s.get('uses', '') for s in rd['jobs']['build-docs']['steps']]
+    assert not any('setup-doxite' in u for u in bd_uses), bd_uses
+    pd_runs = ' '.join(s.get('run', '') for s in rd['jobs']['publish-docs']['steps'])
+    assert 'cargo install' not in pd_runs and 'mdbook' not in pd_runs, pd_runs[:300]
+else:
+    assert not (d / 'documentation').exists(), 'documentation tree rendered while disabled'
+    assert not (d / '.auxiliary/configuration/doxite').exists(), 'doxite config rendered while disabled'
+libp = d / 'src/lib.rs'
+if libp.exists():
+    assert 'include_str' not in libp.read_text(), 'stub gained file-inclusion doc macro'
+print('documentation render OK: enabled=%s' % docs)
+''',
+  "{project_directory}",
+  "{variant}",
 ]
 
 # Template-source host pin: rendered callers must reference the template-owned
