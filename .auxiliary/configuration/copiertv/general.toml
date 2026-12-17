@@ -485,6 +485,12 @@ if docs_enabled:
     assert dl['with']['name'] == 'documentation-species' and 'run-id' not in dl['with'] and 'github-token' not in dl['with'] and 'runner.temp' in dl['with']['path'], dl['with']
     pub = [s for s in pd['steps'] if s.get('name') == 'Publish documentation archive'][0]
     assert pub['env']['GIT_AUTHOR_NAME'] == 'github-actions[bot]' and pub['env']['GIT_COMMITTER_EMAIL'] == '41898282+github-actions[bot]@users.noreply.github.com', pub['env']
+    exp_steps = ['Guard documentation tag', 'Check Out', 'Set Up doxite', 'Download documentation species', 'Validate species transfer', 'Stage validated species', 'Publish documentation archive', 'Upload Pages artifact', 'Deploy to GitHub Pages']
+    assert [s.get('name') for s in pd['steps']] == exp_steps, [s.get('name') for s in pd['steps']]
+    exp_uses = ['actions/checkout@v7', 'emcd/doxite/.github/actions/setup-doxite@gha-1.0', 'actions/download-artifact@v8', 'actions/upload-pages-artifact@v3', 'actions/deploy-pages@v4']
+    assert [s.get('uses') for s in pd['steps'] if s.get('uses')] == exp_uses, pd_uses
+    stage = [s for s in pd['steps'] if s.get('name') == 'Stage validated species'][0]
+    assert '[ -L .auxiliary ]' in stage['run'] and 'artifacts root must be fresh' in stage['run'] and 'SPECIES_ROOT=".auxiliary/artifacts"' in stage['run'], stage['run'][:300]
     assert 'SPECIES_ROOT' in joined and '${VALIDATOR}' in joined, joined[:300]
     assert 'setup-doxite' not in ' '.join(s.get('uses', '') for s in bd['steps']), bd['steps']
     assert '^v[0-9]+[.].*$' in ' '.join(s.get('run', '') for s in bd['steps'])

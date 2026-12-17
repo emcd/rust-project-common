@@ -298,6 +298,10 @@ jobs:
               fail("unexpected top-level entries: %r" % unexpected)
           if "documentation" not in entries:
               fail("documentation species root missing")
+          for e in entries:
+              rp = root / e
+              if rp.is_symlink() or not rp.is_dir():
+                  fail("species root entry must be a real directory: %s" % rp)
           for dirpath, dirnames, filenames in os.walk(root):
               for name in dirnames:
                   p = pathlib.Path(dirpath) / name
@@ -361,6 +365,14 @@ jobs:
           CRATE_DOC_DIR: {{ crate_name | replace('-', '_') }}
         run: |
           set -eu
+          if [ -L .auxiliary ] || [ ! -d .auxiliary ]; then
+            echo "checkout .auxiliary must be a real directory" >&2
+            exit 1
+          fi
+          if [ -e .auxiliary/artifacts ] || [ -L .auxiliary/artifacts ]; then
+            echo "artifacts root must be fresh (absent) before staging" >&2
+            exit 1
+          fi
           mkdir -p .auxiliary/artifacts/documentation
           cp -R "${SPECIES_ROOT}/documentation/." .auxiliary/artifacts/documentation/
           if [ -d "${SPECIES_ROOT}/coverage-llvm-cov" ]; then
