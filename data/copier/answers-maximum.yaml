@@ -23,3 +23,4 @@ enable_fuzzing: true
 enable_benchmarking: true
 enable_property_tests: true
 enable_cargo_deny: true
+enable_documentation: true
