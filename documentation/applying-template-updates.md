@@ -120,6 +120,53 @@ already-consumed repository with `copier update`.
    check out the ref. Waiting for push-time CI is too late once teammates
    have pulled a broken ref.
 
+## Documentation Site (Opt-In)
+
+Set `enable_documentation: true` in the answers file and update. The
+render adds a `documentation/` mdBook starter, doxite configuration under
+`.auxiliary/configuration/doxite/`, a tester `documentation` job that
+previews the assembled site as the `documentation-site` artifact, and
+releaser `build-docs` / `publish-docs` jobs. The guide index includes the
+root `README.md` (`{{#include ../../README.md}}`) and its license chapter
+includes `LICENSE.txt`; keep those inclusions working when you edit the
+starter chapters (they are skip-protected). Relative links inside the
+README resolve from the guide chapter's location once rendered, so
+adjust consumer-relative links accordingly. The `api/` subpath of the
+assembled documentation tree is reserved: generated rustdoc is staged
+there at build time, so do not author guide chapters under it.
+
+Repository prerequisites the template cannot set for you:
+
+- Set the GitHub Pages source to **GitHub Actions**. The `publication`
+  branch holds doxite archive history only and is never the serving
+  source.
+- Admit the intended release tags in the `github-pages` environment's
+  deployment policy (tag refs matching `v<digits>.<suffix>`), or tag
+  deployments will be held or rejected.
+- Restrict who can create or update eligible release tags and who can
+  change the releaser workflow or doxite configuration: the publisher
+  trusts the checked-out tagged configuration, so tag creation and
+  workflow/config changes need the same review discipline as release
+  code (protected refs/rulesets, required reviews).
+
+Trust shape: consumer code (build scripts, tests, mdBook preprocessors)
+runs only in read-only, credentials-off jobs. The credentialed publisher
+job runs no consumer builds or tests; it validates the transferred
+static species and serves them. That controls who can act with write
+authority — it does not make the served content safe by itself: the
+site is consumer-built output served to browsers, so review
+`documentation/` content with the same care as source code.
+
+Versioning: each tagged publish archives the new version to the
+`publication` branch and deploys the complete tree (all retained
+versions plus the `stable` and `development` track aliases). A publish
+queued behind a running one and then superseded is cancelled before it
+reads or deploys anything; its version is omitted from the site until
+you replay it by re-running the releaser dispatch for that tag with
+dry-run off. Turning documentation off stops future jobs but does not
+unpublish an already-deployed site; unpublish by changing the Pages
+settings or deploying a corrected tree.
+
 ## First Copy Checklist
 
 - Clean work branch, clean tree.

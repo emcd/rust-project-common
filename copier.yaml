@@ -16,6 +16,10 @@ _skip_if_exists:
   - .github/workflows/local--releaser.yaml
   - .github/workflows/local--tester.yaml
   - CHANGELOG.md
+  - documentation/book.toml
+  - documentation/src/SUMMARY.md
+  - documentation/src/index.md
+  - documentation/src/license.md
   - src/bin/{{ crate_name }}.rs
   - src/lib.rs
 
@@ -146,4 +150,9 @@ enable_property_tests:
 enable_cargo_deny:
     type: bool
     help: 'Run cargo-deny supply-chain checks as a pre-commit hook?'
+    default: false
+
+enable_documentation:
+    type: bool
+    help: 'Render an opt-in doxite/mdBook documentation site (tester preview and tagged Pages deployment)?'
     default: false
