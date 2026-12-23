@@ -14,5 +14,5 @@
 
 ## 4. Validate
 
-- [ ] 4.1 Run copiertv for all five variants and `openspec validate --all --strict`
-- [ ] 4.2 Prove the installed wiring with a disposable real Git push from a rendered consumer: hooks installed from the rendered configuration with Git LFS `pre-push` preserved at `pre-push.legacy` and exercised, a protected empty `fixup!` commit refused before a downstream witness hook runs, and a clean update allowed
+- [x] 4.1 Run copiertv for all five variants and `openspec validate --all --strict`
+- [x] 4.2 Prove the installed wiring with a disposable real Git push from a rendered consumer: hooks installed from the rendered configuration with Git LFS `pre-push` preserved at `pre-push.legacy` and exercised, a protected empty `fixup!` commit refused before a downstream witness hook runs, and a clean update allowed
