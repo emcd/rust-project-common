@@ -118,6 +118,20 @@ cpu_architectures:
         Must specify at least one CPU architecture
         {% endif %}
 
+platform_exclusions:
+    type: str
+    help: OS:CPU pairs excluded from the CI matrix
+    multiselect: true
+    choices:
+        - linux:x86_64
+        - linux:arm64
+        - macos:x86_64
+        - macos:arm64
+        - windows:x86_64
+        - windows:arm64
+    default:
+        - macos:x86_64
+
 enable_custom_ci:
     type: bool
     help: 'Render custom gate jobs calling consumer-owned local--tester.yaml and local--releaser.yaml?'
