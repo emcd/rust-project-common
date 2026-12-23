@@ -91,7 +91,11 @@ already-consumed repository with `copier update`.
    type (`pre-commit`, `pre-merge-commit`, `pre-push`) and points at the
    intended config, and distinguish installed dispatchers from successful
    stage execution. Do not silently bypass a custom `core.hooksPath`;
-   handle or report it.
+   handle or report it. The rendered `check-fixup-push` pre-push hook
+   needs no legacy install step beyond this dispatcher installation;
+   leave any existing `pre-push.legacy` hook (for example Git LFS, moved
+   aside by `pre-commit install`) intact — the guard never uses the
+   legacy slot.
 8. **MSRV is a decision, not a default.** `rust-version` sets both the
    manifest floor and the toolchain pin. Confirm the intended floor with
    the project owner instead of accepting the default blindly. Pinning an
@@ -195,3 +199,34 @@ committing. If populate already deleted unique content, recover it from
 git or a backup into the canonical tree — do not dismiss deletion as
 merely layout, and do not blindly restore a legacy directory over a valid
 symlink. Sync to current master first.
+
+## Fixup Guard Hook
+
+Generated projects ship a pre-push guard
+(`.auxiliary/scripts/check-fixup-push.py`, wired as the first
+local pre-push hook; the upstream file-hygiene hooks precede the
+local hooks in the rendered configuration) that refuses pushes
+introducing `fixup!`, `squash!`, or `amend!` commits to `master`
+or `release-*` branches. Only the first update pre-commit
+presents is checked: an ordinary update to an existing protected
+ref whose old object is locally known checks old..new, later
+updates in a multi-ref push are unexamined, and deletions are
+ignored. Creations and updates whose old object is locally
+missing can be unpresented, presented with a synthesized FROM/TO
+range (which can revisit merged side history), or presented
+root-introducing style with ref names but no FROM/TO range, in
+which case the checker resolves the local ref against protected
+remote-tracking history — those shapes are stated limits, not
+coverage. Tags and feature/review branches are exempt, where
+unsquashed stacks legitimately live until approval. The guard is
+an early warning at the push boundary, not a server-side gate:
+`--no-verify` bypasses it, and branch protection remains the
+authoritative control. The hook runs the checker with the system
+`python3`, which must be on PATH when hooks are installed; a
+missing interpreter fails the hook loudly rather than skipping
+the check. No installer or legacy-hook step is involved: the
+regular entry always judges the presented update, and any
+`pre-push.legacy` hook (such as Git LFS) stays intact. The script
+also reads raw stdin ref lines when run directly as a Git hook;
+that mode remains available for native installs but is not a
+template-managed configuration.
