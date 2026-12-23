@@ -701,3 +701,31 @@ print('fixup guard pin OK')
 ''',
   "{project_directory}",
 ]
+
+# Platform-exclusion matrix pin: emitted cells are exactly the selected
+# pairs minus platform_exclusions for every variant (all fixtures carry
+# the default exclusion of macos:x86_64).
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import json, pathlib, sys, yaml
+d = pathlib.Path(sys.argv[1])
+a = yaml.safe_load((pathlib.Path.cwd().parent / ('data/copier/answers-%s.yaml' % sys.argv[2])).read_text())
+runners = {"linux": {"x86_64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}, "macos": {"x86_64": "macos-26-intel", "arm64": "macos-26"}, "windows": {"x86_64": "windows-2025", "arm64": "windows-11-arm"}}
+targets = {"linux": {"x86_64": "x86_64-unknown-linux-gnu", "arm64": "aarch64-unknown-linux-gnu"}, "macos": {"x86_64": "x86_64-apple-darwin", "arm64": "aarch64-apple-darwin"}, "windows": {"x86_64": "x86_64-pc-windows-msvc", "arm64": "aarch64-pc-windows-msvc"}}
+excluded = set(a.get('platform_exclusions') or [])
+expected = {(o, c, runners[o][c], targets[o][c]) for o in a['operating_systems'] for c in a['cpu_architectures'] if (o + ':' + c) not in excluded}
+lines = (d / '.github/workflows/common-initializer.yaml').read_text().splitlines()
+start = next(i for i, l in enumerate(lines) if l.rstrip().endswith("<<'EOF'")) + 1
+end = next(i for i, l in enumerate(lines) if l.strip() == 'EOF')
+cells = [json.loads(l) for l in lines[start:end] if l.strip()]
+rendered = {(c['os'], c['cpu'], c['runner'], c['target']) for c in cells}
+assert rendered == expected, (rendered ^ expected)
+assert ('macos', 'x86_64', 'macos-26-intel', 'x86_64-apple-darwin') not in rendered
+print('platform exclusion matrix OK: %d cells' % len(cells))
+''',
+  "{project_directory}",
+  "{variant}",
+]

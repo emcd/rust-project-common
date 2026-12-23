@@ -230,3 +230,41 @@ regular entry always judges the presented update, and any
 also reads raw stdin ref lines when run directly as a Git hook;
 that mode remains available for native installs but is not a
 template-managed configuration.
+
+## macOS Intel Cells Removed
+
+The CI matrix no longer emits a macOS x86_64 cell by default. The
+fleet default policy drops required native Intel jobs: Intel
+runners are scarce and queue contention on them stalls the whole
+final-gate, while Intel macOS itself is a terminal platform.
+Under the fleet defaults, macOS arm64 remains required wherever
+macOS is selected and Linux/Windows x86_64 cells are unchanged;
+explicit exclusions can remove any pair, including macOS arm64
+itself (subject to the per-OS rejection below).
+
+Exclusions are yours to control through the `platform_exclusions`
+answer, which defaults to `[macos:x86_64]`. The list replaces the
+default wholesale: to keep Intel dropped while excluding another
+pair, restate `macos:x86_64` alongside it. Setting the list to
+`[]` restores the native Intel QA cells and Intel binary builds
+for the selected pairs in full, with the runner contention back
+on your project. If a selected operating system would emit no
+cells under your exclusions, the initializer fails with guidance
+instead of silently dropping that OS — select another CPU
+architecture for it, adjust `platform_exclusions`, or drop the OS.
+
+Executable publishers previously shipping Intel: under the
+default exclusions, your next tagged release after updating no
+longer carries the raw `<crate_name>-x86_64-apple-darwin` binary
+asset, its `SHA256SUMS.txt` line, or its provenance subject (the
+provenance bundle remains for the other assets); any excluded
+pair loses its binary the same way. Identify your last
+Intel-carrying tag/download before updating and state its support
+status in your release notes. Already-published releases keep
+their assets and links unchanged. Retaining an Intel artifact
+without the native cell — a publish-only cross-build — is a
+per-project path requiring its own demonstration (owner, target
+build including native dependencies, architecture verification
+with linkage/packaging checks, integrity gates, an explicit
+Intel-runtime-untested label, and a review date); it is not a
+template default.

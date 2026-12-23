@@ -25,10 +25,22 @@ jobs:
 {% set targets = {"linux": {"x86_64": "x86_64-unknown-linux-gnu", "arm64": "aarch64-unknown-linux-gnu"}, "macos": {"x86_64": "x86_64-apple-darwin", "arm64": "aarch64-apple-darwin"}, "windows": {"x86_64": "x86_64-pc-windows-msvc", "arm64": "aarch64-pc-windows-msvc"}} %}
 {%- for os in operating_systems %}
 {%- for cpu in cpu_architectures %}
+{%- if (os ~ ":" ~ cpu) not in platform_exclusions %}
           {"os": "{{ os }}", "cpu": "{{ cpu }}", "runner": "{{ runners[os][cpu] }}", "target": "{{ targets[os][cpu] }}"}
+{%- endif %}
 {%- endfor %}
 {%- endfor %}
           EOF
           )"
+{%- for os in operating_systems %}
+          if [ "$(echo "${platforms}" | jq --arg os "{{ os }}" '[.[] | select(.os == $os)] | length')" -eq 0 ]; then
+            echo "::error::Selected operating system '{{ os }}' emits no CI cells; select another CPU architecture for it or adjust platform_exclusions (see the application guide)" >&2
+            exit 1
+          fi
+{%- endfor %}
+          if [ "$(echo "${platforms}" | jq 'length')" -eq 0 ]; then
+            echo "::error::No platforms would be emitted; adjust operating_systems, cpu_architectures, or platform_exclusions (see the application guide)" >&2
+            exit 1
+          fi
           echo "platforms=${platforms}" >>${GITHUB_OUTPUT}
           cat ${GITHUB_OUTPUT}
