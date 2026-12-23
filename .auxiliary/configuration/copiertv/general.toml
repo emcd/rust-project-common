@@ -230,10 +230,11 @@ for repo in h['repos']:
     if not isinstance(repo, dict) or repo.get('repo') != 'local':
         continue
     for hook in repo['hooks']:
-        if hook['id'] in ('cargo-fuzz', 'cargo-bench', 'cargo-deny'):
+        if hook['id'] in ('cargo-fuzz', 'cargo-bench', 'cargo-deny', 'check-fixup-push'):
             # No CI twin (yet): fuzz/bench run only as bounded local hooks;
             # cargo-deny runs only as a local hook until its CI gate lands
-            # as a follow-up proposal.
+            # as a follow-up proposal; check-fixup-push is a push-boundary
+            # local guard.
             continue
         e = hook['entry']
         if e.startswith(wrapper) and e.endswith("'"):
@@ -267,6 +268,7 @@ expected = {i: {'pre-commit', 'pre-merge-commit', 'pre-push'} for i in fast}
 expected.update({i: {'pre-merge-commit', 'pre-push'} for i in release})
 if a.get('enable_cargo_deny'):
     expected['cargo-deny'] = {'pre-commit', 'pre-merge-commit', 'pre-push'}
+expected['check-fixup-push'] = {'pre-push'}
 for fid, flag in (('cargo-fuzz', 'enable_fuzzing'), ('cargo-bench', 'enable_benchmarking')):
     if a.get(flag):
         expected[fid] = {'pre-push'}
@@ -675,4 +677,27 @@ print('badge separation OK')
 ''',
   "{project_directory}",
   "{variant}",
+]
+
+# Fixup guard pin: vendored checker byte-identical to the canonical
+# git-hooks-common v1.0.0 payload, wired first among local hooks with
+# the full stanza semantics at pre-push only.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import hashlib, pathlib, sys, yaml
+d = pathlib.Path(sys.argv[1])
+digest = hashlib.sha256((d / '.auxiliary/scripts/check-fixup-push.py').read_bytes()).hexdigest()
+assert digest == '2914f68d2a8dd4679f6348ce9176112903fd2567949abeb5631473c83a36ed75', digest
+h = yaml.safe_load((d / '.auxiliary/configuration/pre-commit.yaml').read_text())
+local = [r for r in h['repos'] if isinstance(r, dict) and r.get('repo') == 'local'][0]['hooks']
+g = local[0]
+assert g['id'] == 'check-fixup-push', g
+assert g['language'] == 'system' and g['always_run'] is True and g['pass_filenames'] is False and g['fail_fast'] is True, g
+assert g['entry'] == 'python3 .auxiliary/scripts/check-fixup-push.py' and g['stages'] == ['pre-push'], g
+print('fixup guard pin OK')
+''',
+  "{project_directory}",
 ]
