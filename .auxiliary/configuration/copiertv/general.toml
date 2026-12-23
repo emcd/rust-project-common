@@ -655,3 +655,24 @@ args = [
   "import pathlib; t = (pathlib.Path.cwd() / '.github/workflows/tester.yaml.jinja').read_text(); r = (pathlib.Path.cwd() / '.github/workflows/releaser.yaml.jinja').read_text(); lit = 'emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@gha-1'; assert t.count(lit) == 2 and r.count(lit) == 1; assert '{{ gh_owner }}/rust-project-common' not in t + r; print('host pin OK')",
   "{project_directory}",
 ]
+
+# Badge/description separation: the description paragraph must follow a
+# blank line after the primary badges in both publication states. The
+# endif whitespace-strip regression glued it onto the badge paragraph.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import pathlib, sys, yaml
+d = pathlib.Path(sys.argv[1])
+a = yaml.safe_load((pathlib.Path.cwd().parent / ('data/copier/answers-%s.yaml' % sys.argv[2])).read_text())
+lines = (d / 'README.md').read_text().splitlines()
+idx = lines.index(a['description'])
+assert lines[idx - 1] == '', lines[idx - 2:idx + 1]
+assert lines[idx - 2].startswith('[!['), lines[idx - 2]
+print('badge separation OK')
+''',
+  "{project_directory}",
+  "{variant}",
+]
