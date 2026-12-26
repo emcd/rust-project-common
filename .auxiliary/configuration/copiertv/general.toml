@@ -82,7 +82,7 @@ if docs_enabled:
     dj = t['jobs']['documentation']
     assert dj['needs'] == ['initialize'] and dj['runs-on'] == 'ubuntu-24.04' and dj['permissions'] == {'contents': 'read'}, dj
     uses = [s.get('uses', '') for s in dj['steps']]
-    assert 'emcd/doxite/.github/actions/setup-doxite@gha-1.0' in uses, uses
+    assert 'emcd/doxite/.github/actions/setup-doxite@gha-1.1' in uses, uses
     runs = ' '.join(s.get('run', '') for s in dj['steps'])
     assert 'cargo install mdbook --version 0.5.4 --locked' in runs and 'cargo install cargo-nextest --version 0.9.146 --locked' in runs and 'doxite update v0.0.0' in runs, runs[:400]
     ups = [s for s in dj['steps'] if s.get('uses', '').startswith('actions/upload-artifact@')]
@@ -481,7 +481,7 @@ if docs_enabled:
     joined = ' '.join(pd_runs)
     assert not any(bad in joined for bad in ('cargo install', 'cargo doc', 'cargo build', 'cargo test', 'cargo nextest', 'cargo llvm-cov', 'mdbook build', 'rustup')), joined[:300]
     pd_uses = [s.get('uses', '') for s in pd['steps']]
-    assert 'emcd/doxite/.github/actions/setup-doxite@gha-1.0' in pd_uses, pd_uses
+    assert 'emcd/doxite/.github/actions/setup-doxite@gha-1.1' in pd_uses, pd_uses
     assert 'actions/download-artifact@v8' in pd_uses and 'actions/upload-pages-artifact@v3' in pd_uses and 'actions/deploy-pages@v4' in pd_uses, pd_uses
     dl = [s for s in pd['steps'] if s.get('uses', '').startswith('actions/download-artifact@')][0]
     assert dl['with']['name'] == 'documentation-species' and 'run-id' not in dl['with'] and 'github-token' not in dl['with'] and 'runner.temp' in dl['with']['path'], dl['with']
@@ -489,7 +489,7 @@ if docs_enabled:
     assert pub['env']['GIT_AUTHOR_NAME'] == 'github-actions[bot]' and pub['env']['GIT_COMMITTER_EMAIL'] == '41898282+github-actions[bot]@users.noreply.github.com', pub['env']
     exp_steps = ['Guard documentation tag', 'Check Out', 'Set Up doxite', 'Download documentation species', 'Validate species transfer', 'Stage validated species', 'Publish documentation archive', 'Upload Pages artifact', 'Deploy to GitHub Pages']
     assert [s.get('name') for s in pd['steps']] == exp_steps, [s.get('name') for s in pd['steps']]
-    exp_uses = ['actions/checkout@v7', 'emcd/doxite/.github/actions/setup-doxite@gha-1.0', 'actions/download-artifact@v8', 'actions/upload-pages-artifact@v3', 'actions/deploy-pages@v4']
+    exp_uses = ['actions/checkout@v7', 'emcd/doxite/.github/actions/setup-doxite@gha-1.1', 'actions/download-artifact@v8', 'actions/upload-pages-artifact@v3', 'actions/deploy-pages@v4']
     assert [s.get('uses') for s in pd['steps'] if s.get('uses')] == exp_uses, pd_uses
     stage = [s for s in pd['steps'] if s.get('name') == 'Stage validated species'][0]
     assert '[ -L .auxiliary ]' in stage['run'] and 'artifacts root must be fresh' in stage['run'] and 'SPECIES_ROOT=".auxiliary/artifacts"' in stage['run'], stage['run'][:300]
@@ -629,8 +629,8 @@ if docs:
     r = (d / '.github/workflows/releaser.yaml').read_text()
     assert re.findall(r'cargo install mdbook --version ([0-9.]+) --locked', t) == ['0.5.4'], 'tester mdbook pin'
     assert re.findall(r'cargo install mdbook --version ([0-9.]+) --locked', r) == ['0.5.4'], 'build-docs mdbook pin'
-    assert t.count('setup-doxite@gha-1.0') == 1 and r.count('setup-doxite@gha-1.0') == 1, 'doxite action pin'
-    assert 'version: "0.1.1"' in t and 'version: "0.1.1"' in r, 'doxite version pin'
+    assert t.count('setup-doxite@gha-1.1') == 1 and r.count('setup-doxite@gha-1.1') == 1, 'doxite action pin'
+    assert 'version: "0.2.0"' in t and 'version: "0.2.0"' in r, 'doxite version pin'
     rd = yaml.safe_load(r)
     bd_uses = [s.get('uses', '') for s in rd['jobs']['build-docs']['steps']]
     assert not any('setup-doxite' in u for u in bd_uses), bd_uses
