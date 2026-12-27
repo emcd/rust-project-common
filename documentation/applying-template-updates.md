@@ -186,7 +186,7 @@ settings or deploying a corrected tree.
 ## Update Checklist
 
 - Clean tree. Note the template ref being updated from and to.
-- Run `copier update`; resolve all conflict markers.
+- Run `copier update --answers-file .auxiliary/configuration/copier-answers.yaml`; resolve all conflict markers.
 - Re-run `pre-commit install --config .auxiliary/configuration/pre-commit.yaml` so any new hook types land — updates never reinstall hooks.
 - If the change involves agent-managed files, run `agentsmgr populate`.
 - Re-verify hooks and tests; commit.
