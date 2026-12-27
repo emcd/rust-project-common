@@ -1,0 +1,8 @@
+name: Setup Build Environment (fixture witness)
+description: Sets the witness env the fixture build script requires.
+runs:
+  using: composite
+  steps:
+    - name: Set witness env
+      shell: bash
+      run: echo "SETUP_WITNESS=1" >> "${GITHUB_ENV}"

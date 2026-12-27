@@ -1,0 +1,258 @@
+name: qa
+
+on:
+  pull_request:
+    branches: ['*']
+  push:
+    branches: ['master', 'release-*']
+  workflow_dispatch: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+
+  initialize:
+    uses: ./.github/workflows/common-initializer.yaml
+    permissions: {}
+
+  gates-dev:
+    needs: [initialize, hygiene]
+    permissions:
+      contents: read
+    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@gha-1
+    with:
+      platforms: ${{ needs.initialize.outputs.platforms }}
+      cargo-profile: dev
+      has-library: true
+
+  gates-release:
+    needs: [initialize, hygiene]
+    permissions:
+      contents: read
+    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@gha-1
+    with:
+      platforms: ${{ needs.initialize.outputs.platforms }}
+      cargo-profile: release
+      has-library: true
+
+  # Dedicated file-hygiene runner: the single sanctioned exception to running
+  # no pre-commit in CI. Hook IDs are enumerated explicitly; copiertv keeps
+  # this list identical to the template pre-commit configuration.
+  hygiene:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+
+      - name: Check Out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pre-commit
+        run: pipx install pre-commit==4.6.2
+
+      - name: Check Large Files
+        run: pre-commit run check-added-large-files --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Check Filename Case Conflict
+        run: pre-commit run check-case-conflict --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Check Merge Conflict Markers
+        run: pre-commit run check-merge-conflict --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Check Dangling Symlinks
+        run: pre-commit run check-symlinks --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Check VCS Permalinks
+        run: pre-commit run check-vcs-permalinks --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Check Destroyed Symlinks
+        run: pre-commit run destroyed-symlinks --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Check Private Keys
+        run: pre-commit run detect-private-key --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Check Mixed Line Endings
+        run: pre-commit run mixed-line-ending --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Validate JSON Files
+        run: pre-commit run check-json --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Validate TOML Files
+        run: pre-commit run check-toml --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Validate YAML Files
+        run: pre-commit run check-yaml --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Fix End of Files
+        run: pre-commit run end-of-file-fixer --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+      - name: Fix Trailing Whitespace
+        run: pre-commit run trailing-whitespace --config .auxiliary/configuration/pre-commit.yaml --hook-stage pre-commit --all-files --show-diff-on-failure
+
+  # Documentation preview: assembles the site locally and uploads it as an
+  # artifact; never publishes. Read-only checkout, like hygiene.
+  documentation:
+    needs: [initialize]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+
+      - name: Check Out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set Up doxite
+        uses: emcd/doxite/.github/actions/setup-doxite@gha-1.1
+        with:
+          version: "0.2.0"
+          github-token: ${{ github.token }}
+
+      - name: Set Up Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set Up Build Environment
+        if: ${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}
+        uses: ./.github/actions/setup-build-env
+
+      - name: Install mdBook
+        run: cargo install mdbook --version 0.5.4 --locked
+        shell: bash
+        timeout-minutes: 10
+
+      - name: Generate Lockfile If Missing
+        run: test -f Cargo.lock || cargo generate-lockfile
+        shell: bash
+
+      - name: Build rustdoc
+        run: cargo doc --locked -p fixture_promotion_lib --target-dir .auxiliary/temporary/rustdoc-target
+        shell: bash
+
+      - name: Build guide
+        run: mdbook build documentation --dest-dir .auxiliary/temporary/guide-book
+        shell: bash
+
+      - name: Stage documentation species
+        run: |
+          set -eu
+          rm -rf .auxiliary/temporary/guide-book/api
+          mv .auxiliary/temporary/rustdoc-target/doc .auxiliary/temporary/guide-book/api
+          rm -f .auxiliary/temporary/guide-book/api/.lock
+          mkdir -p .auxiliary/artifacts/documentation
+          cp -R .auxiliary/temporary/guide-book/. .auxiliary/artifacts/documentation/
+        shell: bash
+
+      - name: Install nextest (Documentation Coverage)
+        id: docs-nextest-install
+        run: cargo install cargo-nextest --version 0.9.146 --locked
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
+      - name: Add LLVM Tools Component (Documentation Coverage)
+        id: docs-llvm-component
+        run: rustup component add llvm-tools-preview
+        shell: bash
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Install cargo-llvm-cov (Documentation Coverage)
+        id: docs-llvm-install
+        if: ${{ steps['docs-llvm-component'].outcome == 'success' }}
+        run: cargo install cargo-llvm-cov --version 0.9.2 --locked
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
+      - name: Coverage LCOV (Documentation)
+        id: docs-llvm-cov
+        if: ${{ steps['docs-llvm-install'].outcome == 'success' && steps['docs-nextest-install'].outcome == 'success' }}
+        run: rm -f ".auxiliary/temporary/coverage-lcov/lcov.info" && mkdir -p .auxiliary/temporary/coverage-lcov && cargo llvm-cov nextest --locked --lcov --output-path .auxiliary/temporary/coverage-lcov/lcov.info --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
+      - name: Validate Documentation Coverage Report
+        id: docs-llvm-validate
+        if: ${{ steps['docs-llvm-cov'].outcome == 'success' }}
+        env:
+          REPORT: .auxiliary/temporary/coverage-lcov/lcov.info
+        run: |
+          python3 - <<'PYEOF'
+          import os
+          data = open(os.environ["REPORT"]).read()
+          assert data.strip(), "coverage report empty or missing"
+          records = 0
+          in_record = False
+          rec_da = 0
+          for line in data.splitlines():
+              if line == "end_of_record":
+                  assert in_record, "terminator outside record"
+                  assert rec_da, "record without DA"
+                  in_record = False
+                  rec_da = 0
+                  records += 1
+              elif line.startswith("SF:"):
+                  assert not in_record, "SF before previous end_of_record"
+                  assert line[3:].strip(), "empty SF"
+                  in_record = True
+              elif line.startswith("DA:"):
+                  assert in_record, "DA outside record"
+                  lineno, comma, count = line[3:].partition(",")
+                  assert comma and lineno.isdigit() and count.isdigit(), "non-numeric DA: %r" % line
+                  rec_da += 1
+          assert records and not in_record, "missing terminal end_of_record"
+          print("coverage report OK: %d record(s)" % records)
+          PYEOF
+        shell: bash
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Coverage HTML (Documentation)
+        id: docs-llvm-html
+        if: ${{ steps['docs-llvm-install'].outcome == 'success' && steps['docs-nextest-install'].outcome == 'success' }}
+        run: rm -rf .auxiliary/temporary/coverage-html && cargo llvm-cov nextest --locked --html --output-dir .auxiliary/temporary/coverage-html --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+
+      - name: Stage documentation coverage species
+        if: ${{ steps['docs-llvm-validate'].outcome == 'success' && steps['docs-llvm-html'].outcome == 'success' }}
+        run: |
+          if rm -rf .auxiliary/temporary/coverage-species && mkdir -p .auxiliary/temporary/coverage-species && cp -R .auxiliary/temporary/coverage-html/html/. .auxiliary/temporary/coverage-species/ && cp .auxiliary/temporary/coverage-lcov/lcov.info .auxiliary/temporary/coverage-species/lcov.info && test -s .auxiliary/temporary/coverage-species/index.html && test -s .auxiliary/temporary/coverage-species/lcov.info && mkdir -p .auxiliary/artifacts && rm -rf .auxiliary/artifacts/coverage-llvm-cov && mv .auxiliary/temporary/coverage-species .auxiliary/artifacts/coverage-llvm-cov; then
+            :
+          else
+            echo "coverage staging failed; site builds without coverage species" >&2
+            rm -rf .auxiliary/artifacts/coverage-llvm-cov .auxiliary/temporary/coverage-species || true
+          fi
+        shell: bash
+
+      - name: Assemble documentation site
+        run: doxite update v0.0.0
+        shell: bash
+
+      - name: Upload documentation site
+        uses: actions/upload-artifact@v7
+        with:
+          name: documentation-site
+          path: .auxiliary/artifacts/website
+          if-no-files-found: error
+        timeout-minutes: 5
+
+  final-gate:
+    needs: [gates-dev, gates-release, hygiene, documentation]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+
+      - name: Evaluate Gate Results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 -c 'import json, os, sys; needs = json.loads(os.environ["NEEDS_JSON"]); bad = {k: v.get("result") for k, v in needs.items() if v.get("result") != "success"}; sys.exit("failing gates: %s" % bad if bad else print("all gate jobs succeeded"))'
+        shell: bash
