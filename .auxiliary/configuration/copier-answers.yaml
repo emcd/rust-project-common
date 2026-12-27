@@ -1,0 +1,28 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 0.14.0-9-g4ac1acc
+_src_path: /home/me/src/rust-project-common
+authors: ''
+cpu_architectures:
+- x86_64
+- arm64
+crate_name: fixture_promotion_lib
+crate_shape:
+- library
+description: 'Promotion fixture: library crate with clean gates.'
+enable_benchmarking: false
+enable_cargo_deny: false
+enable_custom_ci: false
+enable_documentation: false
+enable_fuzzing: false
+enable_property_tests: false
+enable_publication: false
+gh_owner: emcd
+mascot_glyph: ''
+operating_systems:
+- linux
+- macos
+platform_exclusions:
+- macos:x86_64
+project_name: fixture-promotion-lib
+rust_version: '1.98'
+workspace_mode: none

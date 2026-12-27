@@ -1,0 +1,8 @@
+name: Setup Build Environment (fixture failure)
+description: Deliberate setup failure control.
+runs:
+  using: composite
+  steps:
+    - name: Fail setup
+      shell: bash
+      run: exit 1
