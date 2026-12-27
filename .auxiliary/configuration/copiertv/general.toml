@@ -670,7 +670,7 @@ import pathlib, sys, yaml
 d = pathlib.Path(sys.argv[1])
 a = yaml.safe_load((pathlib.Path.cwd().parent / ('data/copier/answers-%s.yaml' % sys.argv[2])).read_text())
 lines = (d / 'README.md').read_text().splitlines()
-idx = lines.index(a['description'])
+idx = next(i for i, l in enumerate(lines) if a['description'] in l)
 assert lines[idx - 1] == '', lines[idx - 2:idx + 1]
 assert lines[idx - 2].startswith('[!['), lines[idx - 2]
 print('badge separation OK')

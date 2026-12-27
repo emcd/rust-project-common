@@ -45,6 +45,11 @@ description:
     help: Brief crate description
     default: ""
 
+mascot_glyph:
+    type: str
+    help: Mascot glyph prefixing the README blurb (empty for none)
+    default: ""
+
 authors:
     type: str
     help: Crate authors (comma-separated, may be empty)
