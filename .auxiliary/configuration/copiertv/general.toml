@@ -729,3 +729,46 @@ print('platform exclusion matrix OK: %d cells' % len(cells))
   "{project_directory}",
   "{variant}",
 ]
+
+# Setup-build-env hook pin: presence-guarded consumer setup action after
+# toolchain setup in the listed jobs only; the credentialed publish job
+# stages instead and never gains the step.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import pathlib, sys, yaml
+root = pathlib.Path.cwd().parent
+x = yaml.safe_load((root / '.github/workflows/xrepo--tester.yaml').read_text())
+def guarded(steps):
+    hits = [i for i, s in enumerate(steps) if s.get('name') == 'Set Up Build Environment']
+    assert len(hits) == 1, hits
+    i = hits[0]
+    assert steps[i - 1].get('name') == 'Set Up Toolchain', steps[i - 1]
+    assert steps[i].get('uses') == './.github/actions/setup-build-env', steps[i]
+    cond = steps[i].get('if', '')
+    assert "hashFiles('.github/actions/setup-build-env/action.yml')" in cond and "hashFiles('.github/actions/setup-build-env/action.yaml')" in cond, cond
+for job in ('lint', 'build', 'test'):
+    guarded(x['jobs'][job]['steps'])
+d = pathlib.Path(sys.argv[1])
+r = yaml.safe_load((d / '.github/workflows/releaser.yaml').read_text())
+for job in ('package', 'build-docs', 'build-binaries'):
+    if job in r['jobs']:
+        guarded(r['jobs'][job]['steps'])
+if 'publish-crates-io' in r['jobs']:
+    pc = r['jobs']['publish-crates-io']
+    assert not any(s.get('name') == 'Set Up Build Environment' for s in pc['steps']), 'publish job gained setup hook'
+    runs = [s.get('run', '') for s in pc['steps']]
+    assert any('cargo publish --locked --no-verify' in u for u in runs), runs
+    assert any('cargo package --locked --no-verify' in u for u in runs), runs
+    assert any(s.get('uses', '').startswith('actions/download-artifact@') for s in pc['steps'])
+pkg = r['jobs']['package']
+assert any(s.get('uses', '').startswith('actions/upload-artifact@') for s in pkg['steps'])
+t = yaml.safe_load((d / '.github/workflows/tester.yaml').read_text())
+if 'documentation' in t['jobs']:
+    guarded(t['jobs']['documentation']['steps'])
+print('setup-build-env pin OK')
+''',
+  "{project_directory}",
+]

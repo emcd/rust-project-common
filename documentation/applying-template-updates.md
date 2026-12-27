@@ -289,3 +289,32 @@ build including native dependencies, architecture verification
 with linkage/packaging checks, integrity gates, an explicit
 Intel-runtime-untested label, and a review date); it is not a
 template default.
+
+## Build Environment Setup Hook
+
+Projects with native or non-Rust build prerequisites (Zig, CMake,
+protobuf, Xcode pinning) can provision them without editing the
+template-owned tester or releaser workflows: provide a composite
+action at `.github/actions/setup-build-env/action.yml` (or
+`action.yaml`), owned entirely by your project. When that file
+exists in the checked-out tree, the shared tester jobs, the tester
+documentation job, and the releaser package/build-docs/build-binaries
+jobs run it immediately after `Set Up Toolchain`; when it is absent,
+those jobs skip setup entirely. Adding the file takes effect on the
+next shared-tester float move even before your next template update,
+so review it accordingly. Your action runs with the jobs' read-only
+permissions and must be portable to every OS whose jobs it joins, and
+it must not modify package source inputs (the publisher equivalence
+check below can then still pass). A failing setup action fails the
+job at that step.
+
+Publishing is staged for every consumer, with or without a setup
+action: the package job verifies the build on every matrix cell and
+uploads each cell's crate with the workspace lockfile it used; the
+deterministic producer (first emitted platform) supplies the staged
+crate and lockfile that `publish-crates-io` downloads into isolation,
+verifies equivalence (committed lockfile anchoring when present,
+otherwise the producer's generated lockfile is authoritative for
+resolution), and only then republishes from the checked-out tag
+source with `cargo publish --locked --no-verify`. No consumer setup
+or build-verification code runs in the credentialed publish job.
