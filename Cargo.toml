@@ -1,0 +1,13 @@
+[package]
+name = "fixture_promotion_bin"
+version = "0.1.0"
+description = "Promotion fixture: binary-only crate with clean gates."
+authors = []
+license = "Apache-2.0"
+edition = "2024"
+rust-version = "1.98"
+readme = "README.md"
+include = ["src/**", "data/**", "Cargo.toml", "Cargo.lock", "CHANGELOG.md", "README.md", "LICENSE.txt", "documentation/**"]
+[[bin]]
+name = "fixture_promotion_bin"
+path = "src/bin/fixture_promotion_bin.rs"
