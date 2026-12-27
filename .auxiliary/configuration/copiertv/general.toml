@@ -729,3 +729,65 @@ print('platform exclusion matrix OK: %d cells' % len(cells))
   "{project_directory}",
   "{variant}",
 ]
+
+# Setup-build-env hook pin: presence-guarded consumer setup action after
+# toolchain setup in exactly the listed jobs (checked by uses, exact guard
+# condition, ordering, no continue-on-error anywhere it matters); the
+# credentialed publish job stages instead, never gains the step, and its
+# verification script is hash-pinned so comparison logic cannot drift.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import hashlib, pathlib, sys, yaml
+root = pathlib.Path.cwd().parent
+x = yaml.safe_load((root / '.github/workflows/xrepo--tester.yaml').read_text())
+COND = "${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}"
+def guarded(steps):
+    hits = [i for i, s in enumerate(steps) if s.get('uses') == './.github/actions/setup-build-env']
+    assert len(hits) == 1, hits
+    i = hits[0]
+    assert steps[i - 1].get('name') == 'Set Up Toolchain', steps[i - 1]
+    assert steps[i].get('if') == COND, steps[i]
+    assert 'continue-on-error' not in steps[i], steps[i]
+def hooked_jobs(workflow):
+    return {name for name, job in workflow['jobs'].items() if any(s.get('uses') == './.github/actions/setup-build-env' for s in job.get('steps', []))}
+assert hooked_jobs(x) == {'lint', 'build', 'test'}, hooked_jobs(x)
+for job in ('lint', 'build', 'test'):
+    guarded(x['jobs'][job]['steps'])
+d = pathlib.Path(sys.argv[1])
+r = yaml.safe_load((d / '.github/workflows/releaser.yaml').read_text())
+assert hooked_jobs(r) == ({'package', 'build-docs', 'build-binaries'} & set(r['jobs'])), hooked_jobs(r)
+for job in ('package', 'build-docs', 'build-binaries'):
+    if job in r['jobs']:
+        guarded(r['jobs'][job]['steps'])
+pkg = r['jobs']['package']
+stage = [s for s in pkg['steps'] if s.get('name') == 'Stage Producer Package']
+assert len(stage) == 1 and 'producer-package' in stage[0].get('run', '') and 'rm -rf "${staged}"' in stage[0].get('run', '') and 'Expected exactly one packaged crate' in stage[0].get('run', ''), stage
+up = [s for s in pkg['steps'] if s.get('uses', '').startswith('actions/upload-artifact@')]
+assert len(up) == 1 and up[0]['with']['name'] == 'crate-${{ matrix.platform.os }}-${{ matrix.platform.cpu }}' and up[0]['with']['path'] == 'producer-package', up
+if 'publish-crates-io' in r['jobs']:
+    pc = r['jobs']['publish-crates-io']
+    assert not any(s.get('uses') == './.github/actions/setup-build-env' for s in pc['steps'])
+    names = [s.get('name') for s in pc['steps']]
+    dl = names.index('Download Producer Package')
+    vf = names.index('Verify Staged Package Equivalence')
+    au = names.index('Authenticate to crates.io')
+    pu = names.index('Publish to crates.io')
+    assert dl < vf < au < pu, names
+    assert pc['steps'][dl]['with']['name'] == 'crate-${{ fromJSON(needs.initialize.outputs.platforms)[0].os }}-${{ fromJSON(needs.initialize.outputs.platforms)[0].cpu }}', pc['steps'][dl]
+    assert pc['steps'][dl]['with']['path'] == '${{ runner.temp }}/staged-crate', pc['steps'][dl]
+    assert pc['steps'][pu].get('run') == 'cargo publish --locked --no-verify', pc['steps'][pu]
+    vstep = pc['steps'][vf]
+    assert 'continue-on-error' not in vstep and 'if' not in vstep, vstep
+    assert hashlib.sha256(vstep.get('run', '').encode()).hexdigest() == '812857a95fdf51abb8381811274bbaaca4cd49a8437459c0f2bf8e79b871827d', 'verify script drifted from reviewed pin'
+    assert 'python3 -I -' in vstep.get('run', ''), 'verify interpreter must be isolated (reviews/74 B1)'
+t = yaml.safe_load((d / '.github/workflows/tester.yaml').read_text())
+assert hooked_jobs(t) == ({'documentation'} & set(t['jobs'])), hooked_jobs(t)
+if 'documentation' in t['jobs']:
+    guarded(t['jobs']['documentation']['steps'])
+print('setup-build-env pin OK')
+''',
+  "{project_directory}",
+]
