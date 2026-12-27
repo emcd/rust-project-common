@@ -30,7 +30,7 @@ copier copy gh:emcd/rust-project-common my-crate
 Pin a release explicitly when you need a reproducible starting point:
 
 ```bash
-copier copy gh:emcd/rust-project-common my-crate --vcs-ref 0.13.0
+copier copy gh:emcd/rust-project-common my-crate --vcs-ref 0.14.0
 ```
 
 ## Usage 💡
@@ -41,7 +41,7 @@ with your project. From then on, template updates arrive as ordinary
 three-way merges you can review and commit like any other change:
 
 ```bash
-copier update --vcs-ref 0.13.0
+copier update --answers-file .auxiliary/configuration/copier-answers.yaml --vcs-ref 0.14.0
 ```
 
 Resolve any conflict markers, re-run the gates, and commit the update.

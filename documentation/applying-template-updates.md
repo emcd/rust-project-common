@@ -186,7 +186,7 @@ settings or deploying a corrected tree.
 ## Update Checklist
 
 - Clean tree. Note the template ref being updated from and to.
-- Run `copier update`; resolve all conflict markers.
+- Run `copier update --answers-file .auxiliary/configuration/copier-answers.yaml`; resolve all conflict markers.
 - Re-run `pre-commit install --config .auxiliary/configuration/pre-commit.yaml` so any new hook types land — updates never reinstall hooks.
 - If the change involves agent-managed files, run `agentsmgr populate`.
 - Re-verify hooks and tests; commit.
@@ -230,6 +230,27 @@ regular entry always judges the presented update, and any
 also reads raw stdin ref lines when run directly as a Git hook;
 that mode remains available for native installs but is not a
 template-managed configuration.
+
+## README Mascot Glyph
+
+The `mascot_glyph` answer (default empty) prefixes the README
+blurb when set: the blurb line renders as `<glyph> **<description>**`
+while the Cargo `description` always stays plain text. Projects
+whose README blurb already carries a hand-edited glyph and bold
+pitch should converge at their next template sync instead of
+keeping the hand edit: copy the saved answers file to just
+outside the checkout (for example `../mascot-answers.yaml`), add
+`mascot_glyph` there, and drive the update with that copy
+(`copier update --answers-file .auxiliary/configuration/copier-answers.yaml --data-file ../mascot-answers.yaml --skip-answered`;
+never edit the saved answers file itself). Resolve the blurb-line
+conflict by taking the template-rendered line and deleting the
+hand-added glyph/bold, keeping any links or scope text in the
+paragraph below the pitch. The initial adoption sync can still
+conflict where the pitch line meets those links, so preserve them
+and review any conflict markers before committing. From then on,
+description or glyph changes ride the answers file without further
+blurb-line conflicts. To remove a glyph later, set the answer
+empty the same way (the bold pitch remains).
 
 ## macOS Intel Cells Removed
 
