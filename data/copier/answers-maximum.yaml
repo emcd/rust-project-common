@@ -2,6 +2,7 @@
 project_name: validate-maximum
 crate_name: validate-maximum
 description: "All-opt-in validation render."
+mascot_glyph: ""
 authors: "Validator <validator@noreply.local>"
 license: Apache-2.0
 gh_owner: emcd

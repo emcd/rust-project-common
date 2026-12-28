@@ -49,7 +49,7 @@ When documentation is enabled, the rendered guide index MUST include the root `R
 
 ### Requirement: Validation renders an answer matrix instead of dogfooding
 
-This repository MUST NOT commit a rendered dummy project. The template MUST be validated with `copiertv validate` over a fixed answer matrix: default answers, all-opt-in answers, and executable-only shape. Every render MUST satisfy the specs in this change. Each variant file MUST set every answer explicitly, because the validator renders the template directory directly and question defaults do not apply.
+This repository MUST NOT commit a rendered dummy project. The template MUST be validated with `copiertv validate` over a fixed answer matrix: default answers, all-opt-in answers, and executable-only shape. Every render MUST satisfy the specs in this change. Each variant file MUST set every answer explicitly so fixtures stay deterministic and independent of changing question defaults.
 
 #### Scenario: Answer matrix renders cleanly
 
