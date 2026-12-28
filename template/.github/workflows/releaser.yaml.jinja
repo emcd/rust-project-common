@@ -67,6 +67,10 @@ jobs:
       - name: Set Up Toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Set Up Build Environment
+        if: {% raw %}${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}{% endraw %}
+        uses: ./.github/actions/setup-build-env
+
       - name: Add Target
         env:
           TARGET_TRIPLE: {% raw %}${{ matrix.platform.target }}{% endraw %}
@@ -79,6 +83,27 @@ jobs:
 
       - name: Package
         run: cargo package --locked
+
+      - name: Stage Producer Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          staged="producer-package"
+          rm -rf "${staged}"
+          mkdir -p "${staged}"
+          crate_count="$(find target/package -maxdepth 1 -name '*.crate' | wc -l)"
+          if [ "${crate_count}" -ne 1 ]; then
+            echo "::error::Expected exactly one packaged crate, found ${crate_count}" >&2
+            exit 1
+          fi
+          cp target/package/*.crate "${staged}/"
+          cp Cargo.lock "${staged}/Cargo.lock"
+
+      - name: Upload Packaged Crate
+        uses: actions/upload-artifact@v7
+        with:
+          name: crate-{% raw %}${{ matrix.platform.os }}-${{ matrix.platform.cpu }}{% endraw %}
+          path: producer-package
 {%- if enable_documentation %}
 
   # Documentation build: read-only and credentials-off. Builds the species
@@ -109,6 +134,10 @@ jobs:
 
       - name: Set Up Toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Set Up Build Environment
+        if: {% raw %}${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}{% endraw %}
+        uses: ./.github/actions/setup-build-env
 
       - name: Install mdBook
         run: cargo install mdbook --version 0.5.4 --locked
@@ -428,16 +457,78 @@ jobs:
       - name: Set Up Toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Generate Lockfile If Missing
-        run: test -f Cargo.lock || cargo generate-lockfile
+      - name: Download Producer Package
+        uses: actions/download-artifact@v8
+        with:
+          name: crate-{% raw %}${{ fromJSON(needs.initialize.outputs.platforms)[0].os }}-${{ fromJSON(needs.initialize.outputs.platforms)[0].cpu }}{% endraw %}
+          path: {% raw %}${{ runner.temp }}{% endraw %}/staged-crate
+
+      - name: Verify Staged Package Equivalence
         shell: bash
+        run: |
+          set -euo pipefail
+          staged="${RUNNER_TEMP}/staged-crate"
+          entry_count="$(find "${staged}" -mindepth 1 -maxdepth 1 | wc -l)"
+          if [ "${entry_count}" -ne 2 ]; then
+            echo "::error::Expected exactly the staged crate and lockfile, found ${entry_count} entries" >&2
+            exit 1
+          fi
+          dir_count="$(find "${staged}" -mindepth 1 -type d | wc -l)"
+          other_count="$(find "${staged}" -mindepth 1 ! -type f ! -type d | wc -l)"
+          if [ "${dir_count}" -ne 0 ] || [ "${other_count}" -ne 0 ]; then
+            echo "::error::Staged package contains non-regular entries" >&2
+            exit 1
+          fi
+          crate_count="$(find "${staged}" -maxdepth 1 -name '*.crate' | wc -l)"
+          if [ "${crate_count}" -ne 1 ]; then
+            echo "::error::Expected exactly one staged crate, found ${crate_count}" >&2
+            exit 1
+          fi
+          crate_file="$(find "${staged}" -maxdepth 1 -name '*.crate')"
+          recursive_count="$(find "${staged}" -name '*.crate' | wc -l)"
+          if [ "${recursive_count}" -ne 1 ]; then
+            echo "::error::Ambiguous staged crate layout, found ${recursive_count} crates" >&2
+            exit 1
+          fi
+          lock_count="$(find "${staged}" -maxdepth 1 -name 'Cargo.lock' | wc -l)"
+          if [ "${lock_count}" -ne 1 ]; then
+            echo "::error::Expected exactly one staged lockfile, found ${lock_count}" >&2
+            exit 1
+          fi
+          if [ -f Cargo.lock ] && ! cmp -s Cargo.lock "${staged}/Cargo.lock"; then
+            echo "::error::Committed workspace lockfile differs from staged producer lockfile" >&2
+            exit 1
+          fi
+          cp "${staged}/Cargo.lock" Cargo.lock
+          cargo package --locked --no-verify
+          python3 -I - "${crate_file}" target/package/*.crate <<'PYEOF'
+          import hashlib, pathlib, sys, tarfile
+          def members(path):
+              seen = {}
+              with tarfile.open(path, "r:gz") as tf:
+                  for m in tf.getmembers():
+                      parts = pathlib.PurePosixPath(m.name).parts
+                      if m.name.startswith("/") or ".." in parts or not m.isfile() or m.name in seen:
+                          sys.exit(f"unsafe or duplicate archive member: {m.name}")
+                      seen[m.name] = hashlib.sha256(tf.extractfile(m).read()).hexdigest()
+              return seen
+          if len(sys.argv) != 3:
+              sys.exit("expected staged and candidate crate paths")
+          staged_map, candidate_map = members(sys.argv[1]), members(sys.argv[2])
+          if staged_map != candidate_map:
+              for key in sorted(set(staged_map) | set(candidate_map)):
+                  if staged_map.get(key) != candidate_map.get(key):
+                      print(f"mismatch: {key}", file=sys.stderr)
+              sys.exit(1)
+          print(f"equivalence OK: {len(staged_map)} files")
+          PYEOF
 
       - name: Authenticate to crates.io
         id: auth
         uses: rust-lang/crates-io-auth-action@v1.0.6
 
       - name: Publish to crates.io
-        run: cargo publish --locked
+        run: cargo publish --locked --no-verify
         env:
           CARGO_REGISTRY_TOKEN: {% raw %}${{ steps.auth.outputs.token }}{% endraw %}
 {%- if 'executable' in crate_shape %}
@@ -460,6 +551,10 @@ jobs:
 
       - name: Set Up Toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Set Up Build Environment
+        if: {% raw %}${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}{% endraw %}
+        uses: ./.github/actions/setup-build-env
 
       - name: Add Target
         env:

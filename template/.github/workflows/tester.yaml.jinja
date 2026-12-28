@@ -116,6 +116,10 @@ jobs:
       - name: Set Up Toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Set Up Build Environment
+        if: {% raw %}${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}{% endraw %}
+        uses: ./.github/actions/setup-build-env
+
       - name: Install mdBook
         run: cargo install mdbook --version 0.5.4 --locked
         shell: bash

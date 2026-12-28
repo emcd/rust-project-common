@@ -78,6 +78,10 @@ jobs:
       - name: Set Up Toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Set Up Build Environment
+        if: ${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}
+        uses: ./.github/actions/setup-build-env
+
       - name: Add Target
         env:
           TARGET_TRIPLE: ${{ matrix.platform.target }}
@@ -119,6 +123,10 @@ jobs:
       - name: Set Up Toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Set Up Build Environment
+        if: ${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}
+        uses: ./.github/actions/setup-build-env
+
       - name: Add Target
         env:
           TARGET_TRIPLE: ${{ matrix.platform.target }}
@@ -155,6 +163,10 @@ jobs:
 
       - name: Set Up Toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Set Up Build Environment
+        if: ${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml') != '' }}
+        uses: ./.github/actions/setup-build-env
 
       - name: Add Target
         env:
