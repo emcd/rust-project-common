@@ -33,7 +33,7 @@ jobs:
       run: test -f Cargo.lock || cargo generate-lockfile
       shell: bash
     - name: Build rustdoc
-      run: cargo doc --locked -p validate-maximum --target-dir .auxiliary/temporary/rustdoc-target
+      run: cargo doc --locked -p fixture_promotion_lib --target-dir .auxiliary/temporary/rustdoc-target
       shell: bash
     - name: Build guide
       run: mdbook build documentation --dest-dir .auxiliary/temporary/guide-book
