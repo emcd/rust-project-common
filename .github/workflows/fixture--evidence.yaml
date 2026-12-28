@@ -1,0 +1,231 @@
+name: fixture-evidence
+'on':
+  push:
+    branches:
+    - fixture/setup-env-lib
+permissions: {}
+jobs:
+  documentation:
+    needs:
+    - initialize
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+    - name: Check Out
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    - name: Set Up doxite
+      uses: emcd/doxite/.github/actions/setup-doxite@gha-1.1
+      with:
+        version: 0.2.0
+        github-token: ${{ github.token }}
+    - name: Set Up Toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Set Up Build Environment
+      if: ${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml')
+        != '' }}
+      uses: ./.github/actions/setup-build-env
+    - name: Install mdBook
+      run: cargo install mdbook --version 0.5.4 --locked
+      shell: bash
+      timeout-minutes: 10
+    - name: Generate Lockfile If Missing
+      run: test -f Cargo.lock || cargo generate-lockfile
+      shell: bash
+    - name: Build rustdoc
+      run: cargo doc --locked -p validate-maximum --target-dir .auxiliary/temporary/rustdoc-target
+      shell: bash
+    - name: Build guide
+      run: mdbook build documentation --dest-dir .auxiliary/temporary/guide-book
+      shell: bash
+    - name: Stage documentation species
+      run: 'set -eu
+
+        rm -rf .auxiliary/temporary/guide-book/api
+
+        mv .auxiliary/temporary/rustdoc-target/doc .auxiliary/temporary/guide-book/api
+
+        rm -f .auxiliary/temporary/guide-book/api/.lock
+
+        mkdir -p .auxiliary/artifacts/documentation
+
+        cp -R .auxiliary/temporary/guide-book/. .auxiliary/artifacts/documentation/
+
+        '
+      shell: bash
+    - name: Install nextest (Documentation Coverage)
+      id: docs-nextest-install
+      run: cargo install cargo-nextest --version 0.9.146 --locked
+      shell: bash
+      timeout-minutes: 10
+      continue-on-error: true
+    - name: Add LLVM Tools Component (Documentation Coverage)
+      id: docs-llvm-component
+      run: rustup component add llvm-tools-preview
+      shell: bash
+      timeout-minutes: 5
+      continue-on-error: true
+    - name: Install cargo-llvm-cov (Documentation Coverage)
+      id: docs-llvm-install
+      if: ${{ steps['docs-llvm-component'].outcome == 'success' }}
+      run: cargo install cargo-llvm-cov --version 0.9.2 --locked
+      shell: bash
+      timeout-minutes: 10
+      continue-on-error: true
+    - name: Coverage LCOV (Documentation)
+      id: docs-llvm-cov
+      if: ${{ steps['docs-llvm-install'].outcome == 'success' && steps['docs-nextest-install'].outcome
+        == 'success' }}
+      run: rm -f ".auxiliary/temporary/coverage-lcov/lcov.info" && mkdir -p .auxiliary/temporary/coverage-lcov
+        && cargo llvm-cov nextest --locked --lcov --output-path .auxiliary/temporary/coverage-lcov/lcov.info
+        --no-tests=warn --no-default-features --config-file .auxiliary/configuration/nextest.toml
+      shell: bash
+      timeout-minutes: 10
+      continue-on-error: true
+    - name: Validate Documentation Coverage Report
+      id: docs-llvm-validate
+      if: ${{ steps['docs-llvm-cov'].outcome == 'success' }}
+      env:
+        REPORT: .auxiliary/temporary/coverage-lcov/lcov.info
+      run: "python3 - <<'PYEOF'\nimport os\ndata = open(os.environ[\"REPORT\"]).read()\n\
+        assert data.strip(), \"coverage report empty or missing\"\nrecords = 0\nin_record\
+        \ = False\nrec_da = 0\nfor line in data.splitlines():\n    if line == \"end_of_record\"\
+        :\n        assert in_record, \"terminator outside record\"\n        assert\
+        \ rec_da, \"record without DA\"\n        in_record = False\n        rec_da\
+        \ = 0\n        records += 1\n    elif line.startswith(\"SF:\"):\n        assert\
+        \ not in_record, \"SF before previous end_of_record\"\n        assert line[3:].strip(),\
+        \ \"empty SF\"\n        in_record = True\n    elif line.startswith(\"DA:\"\
+        ):\n        assert in_record, \"DA outside record\"\n        lineno, comma,\
+        \ count = line[3:].partition(\",\")\n        assert comma and lineno.isdigit()\
+        \ and count.isdigit(), \"non-numeric DA: %r\" % line\n        rec_da += 1\n\
+        assert records and not in_record, \"missing terminal end_of_record\"\nprint(\"\
+        coverage report OK: %d record(s)\" % records)\nPYEOF\n"
+      shell: bash
+      timeout-minutes: 1
+      continue-on-error: true
+    - name: Coverage HTML (Documentation)
+      id: docs-llvm-html
+      if: ${{ steps['docs-llvm-install'].outcome == 'success' && steps['docs-nextest-install'].outcome
+        == 'success' }}
+      run: rm -rf .auxiliary/temporary/coverage-html && cargo llvm-cov nextest --locked
+        --html --output-dir .auxiliary/temporary/coverage-html --no-tests=warn --no-default-features
+        --config-file .auxiliary/configuration/nextest.toml
+      shell: bash
+      timeout-minutes: 10
+      continue-on-error: true
+    - name: Stage documentation coverage species
+      if: ${{ steps['docs-llvm-validate'].outcome == 'success' && steps['docs-llvm-html'].outcome
+        == 'success' }}
+      run: "if rm -rf .auxiliary/temporary/coverage-species && mkdir -p .auxiliary/temporary/coverage-species\
+        \ && cp -R .auxiliary/temporary/coverage-html/html/. .auxiliary/temporary/coverage-species/\
+        \ && cp .auxiliary/temporary/coverage-lcov/lcov.info .auxiliary/temporary/coverage-species/lcov.info\
+        \ && test -s .auxiliary/temporary/coverage-species/index.html && test -s .auxiliary/temporary/coverage-species/lcov.info\
+        \ && mkdir -p .auxiliary/artifacts && rm -rf .auxiliary/artifacts/coverage-llvm-cov\
+        \ && mv .auxiliary/temporary/coverage-species .auxiliary/artifacts/coverage-llvm-cov;\
+        \ then\n  :\nelse\n  echo \"coverage staging failed; site builds without coverage\
+        \ species\" >&2\n  rm -rf .auxiliary/artifacts/coverage-llvm-cov .auxiliary/temporary/coverage-species\
+        \ || true\nfi\n"
+      shell: bash
+    - name: Assemble documentation site
+      run: doxite update v0.0.0
+      shell: bash
+    - name: Upload documentation site
+      uses: actions/upload-artifact@v7
+      with:
+        name: documentation-site
+        path: .auxiliary/artifacts/website
+        if-no-files-found: error
+      timeout-minutes: 5
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Check Out
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    - name: Set Up Toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Set Up Build Environment
+      if: ${{ hashFiles('.github/actions/setup-build-env/action.yml') != '' || hashFiles('.github/actions/setup-build-env/action.yaml')
+        != '' }}
+      uses: ./.github/actions/setup-build-env
+    - name: Add Target
+      env:
+        TARGET_TRIPLE: x86_64-unknown-linux-gnu
+      run: rustup target add "${TARGET_TRIPLE}"
+      shell: bash
+    - name: Generate Lockfile If Missing
+      run: test -f Cargo.lock || cargo generate-lockfile
+      shell: bash
+    - name: Package
+      run: cargo package --locked
+    - name: Stage Producer Package
+      shell: bash
+      run: "set -euo pipefail\nstaged=\"producer-package\"\nrm -rf \"${staged}\"\n\
+        mkdir -p \"${staged}\"\ncrate_count=\"$(find target/package -maxdepth 1 -name\
+        \ '*.crate' | wc -l)\"\nif [ \"${crate_count}\" -ne 1 ]; then\n  echo \"::error::Expected\
+        \ exactly one packaged crate, found ${crate_count}\" >&2\n  exit 1\nfi\ncp\
+        \ target/package/*.crate \"${staged}/\"\ncp Cargo.lock \"${staged}/Cargo.lock\"\
+        \n"
+    - name: Upload Packaged Crate
+      uses: actions/upload-artifact@v7
+      with:
+        name: crate-linux-x86_64
+        path: producer-package
+  verify:
+    needs:
+    - package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Check Out
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    - name: Set Up Toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Download Producer Package
+      uses: actions/download-artifact@v8
+      with:
+        name: crate-linux-x86_64
+        path: ${{ runner.temp }}/staged-crate
+    - name: Verify Staged Package Equivalence
+      shell: bash
+      run: "set -euo pipefail\nstaged=\"${RUNNER_TEMP}/staged-crate\"\nentry_count=\"\
+        $(find \"${staged}\" -mindepth 1 -maxdepth 1 | wc -l)\"\nif [ \"${entry_count}\"\
+        \ -ne 2 ]; then\n  echo \"::error::Expected exactly the staged crate and lockfile,\
+        \ found ${entry_count} entries\" >&2\n  exit 1\nfi\ndir_count=\"$(find \"\
+        ${staged}\" -mindepth 1 -type d | wc -l)\"\nother_count=\"$(find \"${staged}\"\
+        \ -mindepth 1 ! -type f ! -type d | wc -l)\"\nif [ \"${dir_count}\" -ne 0\
+        \ ] || [ \"${other_count}\" -ne 0 ]; then\n  echo \"::error::Staged package\
+        \ contains non-regular entries\" >&2\n  exit 1\nfi\ncrate_count=\"$(find \"\
+        ${staged}\" -maxdepth 1 -name '*.crate' | wc -l)\"\nif [ \"${crate_count}\"\
+        \ -ne 1 ]; then\n  echo \"::error::Expected exactly one staged crate, found\
+        \ ${crate_count}\" >&2\n  exit 1\nfi\ncrate_file=\"$(find \"${staged}\" -maxdepth\
+        \ 1 -name '*.crate')\"\nrecursive_count=\"$(find \"${staged}\" -name '*.crate'\
+        \ | wc -l)\"\nif [ \"${recursive_count}\" -ne 1 ]; then\n  echo \"::error::Ambiguous\
+        \ staged crate layout, found ${recursive_count} crates\" >&2\n  exit 1\nfi\n\
+        lock_count=\"$(find \"${staged}\" -maxdepth 1 -name 'Cargo.lock' | wc -l)\"\
+        \nif [ \"${lock_count}\" -ne 1 ]; then\n  echo \"::error::Expected exactly\
+        \ one staged lockfile, found ${lock_count}\" >&2\n  exit 1\nfi\nif [ -f Cargo.lock\
+        \ ] && ! cmp -s Cargo.lock \"${staged}/Cargo.lock\"; then\n  echo \"::error::Committed\
+        \ workspace lockfile differs from staged producer lockfile\" >&2\n  exit 1\n\
+        fi\ncp \"${staged}/Cargo.lock\" Cargo.lock\ncargo package --locked --no-verify\n\
+        python3 - \"${crate_file}\" target/package/*.crate <<'PYEOF'\nimport hashlib,\
+        \ pathlib, sys, tarfile\ndef members(path):\n    seen = {}\n    with tarfile.open(path,\
+        \ \"r:gz\") as tf:\n        for m in tf.getmembers():\n            parts =\
+        \ pathlib.PurePosixPath(m.name).parts\n            if m.name.startswith(\"\
+        /\") or \"..\" in parts or not m.isfile() or m.name in seen:\n           \
+        \     sys.exit(f\"unsafe or duplicate archive member: {m.name}\")\n      \
+        \      seen[m.name] = hashlib.sha256(tf.extractfile(m).read()).hexdigest()\n\
+        \    return seen\nif len(sys.argv) != 3:\n    sys.exit(\"expected staged and\
+        \ candidate crate paths\")\nstaged_map, candidate_map = members(sys.argv[1]),\
+        \ members(sys.argv[2])\nif staged_map != candidate_map:\n    for key in sorted(set(staged_map)\
+        \ | set(candidate_map)):\n        if staged_map.get(key) != candidate_map.get(key):\n\
+        \            print(f\"mismatch: {key}\", file=sys.stderr)\n    sys.exit(1)\n\
+        print(f\"equivalence OK: {len(staged_map)} files\")\nPYEOF\n"
