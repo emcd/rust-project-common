@@ -6,8 +6,6 @@ name: fixture-evidence
 permissions: {}
 jobs:
   documentation:
-    needs:
-    - initialize
     runs-on: ubuntu-24.04
     permissions:
       contents: read
