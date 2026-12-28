@@ -3,6 +3,7 @@
 project_name: acme-widget
 crate_name: acme_widget
 description: "Custom-owner validation render."
+mascot_glyph: ""
 authors: "Validator <validator@noreply.local>"
 license: Apache-2.0
 gh_owner: acme

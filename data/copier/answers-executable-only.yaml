@@ -1,9 +1,9 @@
-# Executable-only shape variant. Every answer is explicit: the validator
-# renders the template directory directly, so question defaults in
-# copier.yaml do not apply here.
+# Executable-only shape variant. Every answer is explicit so the fixture
+# stays deterministic, independent of changing question defaults.
 project_name: validate-executable
 crate_name: validate-executable
 description: "Executable-only validation render."
+mascot_glyph: ""
 authors: ""
 license: Apache-2.0
 gh_owner: emcd
