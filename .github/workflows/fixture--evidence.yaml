@@ -33,7 +33,7 @@ jobs:
       run: test -f Cargo.lock || cargo generate-lockfile
       shell: bash
     - name: Build rustdoc
-      run: cargo doc --locked -p fixture_promotion_lib --target-dir .auxiliary/temporary/rustdoc-target
+      run: cargo doc --locked -p validate-maximum --target-dir .auxiliary/temporary/rustdoc-target
       shell: bash
     - name: Build guide
       run: mdbook build documentation --dest-dir .auxiliary/temporary/guide-book
@@ -214,7 +214,7 @@ jobs:
         \ ] && ! cmp -s Cargo.lock \"${staged}/Cargo.lock\"; then\n  echo \"::error::Committed\
         \ workspace lockfile differs from staged producer lockfile\" >&2\n  exit 1\n\
         fi\ncp \"${staged}/Cargo.lock\" Cargo.lock\ncargo package --locked --no-verify\n\
-        python3 - \"${crate_file}\" target/package/*.crate <<'PYEOF'\nimport hashlib,\
+        python3 -I - \"${crate_file}\" target/package/*.crate <<'PYEOF'\nimport hashlib,\
         \ pathlib, sys, tarfile\ndef members(path):\n    seen = {}\n    with tarfile.open(path,\
         \ \"r:gz\") as tf:\n        for m in tf.getmembers():\n            parts =\
         \ pathlib.PurePosixPath(m.name).parts\n            if m.name.startswith(\"\
