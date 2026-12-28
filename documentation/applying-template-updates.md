@@ -202,12 +202,12 @@ symlink. Sync to current master first.
 
 ## Fixup Guard Hook
 
-Generated projects ship a pre-push guard
-(`.auxiliary/scripts/check-fixup-push.py`, wired as the first
-local pre-push hook; the upstream file-hygiene hooks precede the
-local hooks in the rendered configuration) that refuses pushes
-introducing `fixup!`, `squash!`, or `amend!` commits to `master`
-or `release-*` branches. Only the first update pre-commit
+Generated projects consume a pre-push guard from
+`emcd/git-hooks-common` at exact rev `v1.0.0` (a remote repo
+block ordered after the upstream file-hygiene repos and before
+the local hooks in the rendered configuration) that refuses
+pushes introducing `fixup!`, `squash!`, or `amend!` commits to
+`master` or `release-*` branches. Only the first update pre-commit
 presents is checked: an ordinary update to an existing protected
 ref whose old object is locally known checks old..new, later
 updates in a multi-ref push are unexamined, and deletions are
@@ -221,14 +221,24 @@ coverage. Tags and feature/review branches are exempt, where
 unsquashed stacks legitimately live until approval. The guard is
 an early warning at the push boundary, not a server-side gate:
 `--no-verify` bypasses it, and branch protection remains the
-authoritative control. The hook runs the checker with the system
-`python3`, which must be on PATH when hooks are installed; a
-missing interpreter fails the hook loudly rather than skipping
-the check. No installer or legacy-hook step is involved: the
-regular entry always judges the presented update, and any
-`pre-push.legacy` hook (such as Git LFS) stays intact. The script
-also reads raw stdin ref lines when run directly as a Git hook;
-that mode remains available for native installs but is not a
+authoritative control. The rendered configuration requires pre-commit 4.4.0 or newer
+(`minimum_pre_commit_version`): the remote manifest declares
+`unsupported_script`, which older dispatchers reject at
+resolution time — and resolution precedes stage filtering, so an
+old dispatcher breaks even ordinary hygiene commits. When
+updating to this consumption on an older dispatcher, upgrade
+pre-commit first and reinstall the hooks (`pre-commit install
+--config .auxiliary/configuration/pre-commit.yaml
+--install-hooks`); the pinned rev is fetched uncached during
+that install or on the first run at any stage, so expect a
+one-time network fetch before any hook executes. The fetched
+checker executes under the system `python3` (its shebang),
+which must be on PATH at execution; a missing interpreter fails
+the hook loudly rather than skipping the check. No installer or legacy-hook step is
+involved: the regular entry always judges the presented update,
+and any `pre-push.legacy` hook (such as Git LFS) stays intact.
+Running the checker directly as a Git hook (raw stdin mode)
+remains available from a `git-hooks-common` checkout but is not a
 template-managed configuration.
 
 ## README Mascot Glyph

@@ -243,7 +243,7 @@ for repo in h['repos']:
             # No CI twin (yet): fuzz/bench run only as bounded local hooks;
             # cargo-deny runs only as a local hook until its CI gate lands
             # as a follow-up proposal; check-fixup-push is a push-boundary
-            # local guard.
+            # remote guard.
             continue
         e = hook['entry']
         if e.startswith(wrapper) and e.endswith("'"):
@@ -268,6 +268,13 @@ for repo in h['repos']:
         continue
     for hook in repo['hooks']:
         stages.setdefault(hook['id'], set()).update(hook.get('stages', []))
+# Remote guard: pre-push only per the git-hooks-common manifest (its exact
+# stanza and ordering are pinned by the remote fixup guard check).
+for repo in h['repos']:
+    if isinstance(repo, dict) and repo.get('repo') == 'https://github.com/emcd/git-hooks-common':
+        for hook in repo['hooks']:
+            if hook['id'] == 'check-fixup-push':
+                stages.setdefault(hook['id'], set()).update({'pre-push'})
 fast = ['cargo-clippy', 'cargo-fmt', 'linecheck', 'cargo-nextest']
 release = ['cargo-build-release', 'cargo-nextest-release']
 if lib:
@@ -688,25 +695,29 @@ print('badge separation OK')
   "{variant}",
 ]
 
-# Fixup guard pin: vendored checker byte-identical to the canonical
-# git-hooks-common v1.0.0 payload, wired first among local hooks with
-# the full stanza semantics at pre-push only.
+# Remote fixup guard pin: checker consumed from git-hooks-common at
+# exact rev v1.0.0 in a repo block after the file-hygiene repos and
+# before the local hooks, with the dispatcher floor at the root.
 [[commands]]
 args = [
   "python3",
   "-c",
   '''
-import hashlib, pathlib, sys, yaml
+import pathlib, sys, yaml
 d = pathlib.Path(sys.argv[1])
-digest = hashlib.sha256((d / '.auxiliary/scripts/check-fixup-push.py').read_bytes()).hexdigest()
-assert digest == '2914f68d2a8dd4679f6348ce9176112903fd2567949abeb5631473c83a36ed75', digest
 h = yaml.safe_load((d / '.auxiliary/configuration/pre-commit.yaml').read_text())
-local = [r for r in h['repos'] if isinstance(r, dict) and r.get('repo') == 'local'][0]['hooks']
-g = local[0]
-assert g['id'] == 'check-fixup-push', g
-assert g['language'] == 'system' and g['always_run'] is True and g['pass_filenames'] is False and g['fail_fast'] is True, g
-assert g['entry'] == 'python3 .auxiliary/scripts/check-fixup-push.py' and g['stages'] == ['pre-push'], g
-print('fixup guard pin OK')
+assert h.get('minimum_pre_commit_version') == '4.4.0', h.get('minimum_pre_commit_version')
+repos = [r for r in h['repos'] if isinstance(r, dict)]
+urls = [r.get('repo') for r in repos]
+assert urls == ['https://github.com/pre-commit/pre-commit-hooks', 'https://github.com/emcd/git-hooks-common', 'local'], urls
+guards = [r for r in repos if r.get('repo') == 'https://github.com/emcd/git-hooks-common']
+assert len(guards) == 1 and guards[0].get('rev') == 'v1.0.0', guards
+assert guards[0].get('hooks') == [{'id': 'check-fixup-push', 'fail_fast': True}], guards[0].get('hooks')
+assert guards[0]['hooks'][0].get('fail_fast') is True, guards[0].get('hooks')
+local = [r for r in repos if r.get('repo') == 'local'][0]['hooks']
+assert all(hook['id'] != 'check-fixup-push' for hook in local), 'guard must not also render as a local hook'
+assert not (d / '.auxiliary/scripts/check-fixup-push.py').exists(), 'vendored checker must not render'
+print('remote fixup guard pin OK')
 ''',
   "{project_directory}",
 ]
