@@ -18,7 +18,7 @@ jobs:
     needs: [initialize]
     permissions:
       contents: read
-    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@4ac1acca602c51c117efed227e661b4a9b255462
+    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@66ea86e18cbc0556fb1f022b8763223c9a376cfc
     with:
       platforms: ${{ needs.initialize.outputs.platforms }}
       cargo-profile: dev
@@ -28,7 +28,7 @@ jobs:
     needs: [initialize]
     permissions:
       contents: read
-    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@4ac1acca602c51c117efed227e661b4a9b255462
+    uses: emcd/rust-project-common/.github/workflows/xrepo--tester.yaml@66ea86e18cbc0556fb1f022b8763223c9a376cfc
     with:
       platforms: ${{ needs.initialize.outputs.platforms }}
       cargo-profile: release
