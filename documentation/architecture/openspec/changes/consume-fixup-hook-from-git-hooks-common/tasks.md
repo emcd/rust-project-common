@@ -9,7 +9,7 @@
 
 - [x] 2.1 Replace the checker SHA-256 digest assertion in copiertv with the exact remote-stanza pin (repo, rev, hook id, `fail_fast`), block-ordering assertion, and exact `minimum_pre_commit_version: '4.4.0'` root assertion
 - [x] 2.2 Rework the pairing assertion so the fixup guard is the push-only exception from the remote block, and assert no vendored checker script renders
-- [ ] 2.3 Prove the exact-stanza assertion rejects overrides, duplicate guard blocks, and block-order drift (mutated-render negatives)
+- [x] 2.3 Prove the exact-stanza assertion rejects overrides, duplicate guard blocks, and block-order drift (mutated-render negatives)
 
 ## 3. Document the consumption change
 
@@ -17,7 +17,7 @@
 
 ## 4. Validate
 
-- [ ] 4.1 Run copiertv for all five variants
-- [ ] 4.2 Run `openspec validate --all --strict`
-- [ ] 4.3 Installed-framework evidence on a scratch consumer with hooks installed from the rendered configuration: a clean protected-branch update passes the remote guard and reaches a downstream witness hook, an empty `fixup!` update is refused before the witness, and an unrelated hygiene stage resolves the remote manifest successfully
-- [ ] 4.4 Migration evidence: an unmodified vendored-state consumer updated through Copier to the new template keeps a working installed guard
+- [x] 4.1 Run copiertv for all five variants
+- [x] 4.2 Run `openspec validate --all --strict`
+- [x] 4.3 Installed-framework evidence on a scratch consumer with hooks installed from the rendered configuration: a clean protected-branch update passes the remote guard and reaches a downstream witness hook, an empty `fixup!` update is refused before the witness, and an unrelated hygiene stage resolves the remote manifest successfully
+- [x] 4.4 Migration evidence: an unmodified vendored-state consumer updated through Copier to the new template keeps a working installed guard
